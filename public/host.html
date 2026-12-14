@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>קומזיץ – מסך ראשי</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    body { overflow: hidden; }
+    #app { height: 100vh; display: flex; flex-direction: column; padding: 3vh 4vw; gap: 2vh; }
+    header { display: flex; justify-content: space-between; align-items: center; font-size: 2.4vh; }
+    header .logo { font-size: 4vh; }
+    .stage { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 3.5vh; text-align: center; }
+    .question { font-size: clamp(26px, 5vh, 64px); font-weight: 800; line-height: 1.35; max-width: 85vw; }
+    .round-tag { background: var(--card); padding: 8px 20px; border-radius: 999px; font-weight: 600; font-size: 2.2vh; }
+    .double { background: var(--rose); color: #fff; }
+    .big-timer { font-size: 7vh; }
+    .chips .chip { font-size: 2.4vh; }
+    .hint { font-size: 2.8vh; }
+
+    /* לובי */
+    .join { display: flex; gap: 5vw; align-items: center; justify-content: center; }
+    .join .code { font-size: 13vh; font-weight: 800; letter-spacing: 1vh; color: var(--sun); line-height: 1; direction: ltr; }
+    .join .url { font-size: 2.8vh; direction: ltr; }
+    .qr { width: 21vh; height: 21vh; background: #fff; border-radius: var(--radius); padding: 1vh; }
+    .title { font-size: 7vh; margin: 0; }
+    .menu { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5vw; width: min(1200px, 90vw); }
+    .game-card { background: var(--card); border-radius: var(--radius); padding: 2.5vh 2vw; text-align: center; }
+    .game-card .em { font-size: 6vh; }
+    .game-card h3 { margin: .6vh 0; font-size: 3.2vh; }
+    .game-card p { margin: 0; font-size: 2vh; color: var(--muted); }
+    .game-card .min { margin-top: 1vh; font-size: 1.8vh; color: var(--sun); }
+
+    /* חארטה */
+    .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2vh 2vw; width: min(1200px, 88vw); }
+    .option { background: #fff; color: #1b1035; border-radius: var(--radius); padding: 2.4vh; font-size: 3.4vh; font-weight: 800; }
+    .reveal { display: grid; gap: 2vh; width: min(1100px, 88vw); }
+    .rcard { background: var(--card); border-radius: var(--radius); padding: 2vh 3vh; display: grid; grid-template-columns: 1fr auto; gap: 1vh 3vh; align-items: center; text-align: right; }
+    .rcard .ans { font-size: 3.6vh; font-weight: 800; }
+    .rcard .who { font-size: 2.3vh; color: var(--muted); }
+    .rcard .verdict { font-size: 2.6vh; font-weight: 800; grid-row: span 2; }
+    .rcard.lie .verdict { color: var(--rose); }
+    .rcard.truth { background: var(--mint); color: #1b1035; }
+    .rcard.truth .who { color: #1b1035; }
+    .fact { font-size: 2.6vh; max-width: 80vw; }
+
+    /* פאנץ' */
+    .versus { display: grid; grid-template-columns: 1fr auto 1fr; gap: 3vw; align-items: stretch; width: min(1200px, 90vw); }
+    .vs { align-self: center; font-size: 5vh; font-weight: 800; color: var(--fire); }
+    .answer { background: #fff; color: #1b1035; border-radius: var(--radius); padding: 4vh 2vw; font-size: 4vh; font-weight: 800; display: flex; flex-direction: column; justify-content: center; gap: 1.5vh; position: relative; }
+    .answer.empty { background: var(--card); color: var(--muted); font-weight: 600; }
+    .answer .by { font-size: 2.4vh; color: #6b5aa6; font-weight: 600; }
+    .answer .votes { font-size: 2.2vh; color: #6b5aa6; font-weight: 600; }
+    .answer .pts { font-size: 3.4vh; color: var(--fire); }
+    .answer.win { outline: 6px solid var(--sun); }
+    .punch-badge { position: absolute; top: -2.5vh; left: 50%; transform: translateX(-50%) rotate(-4deg); background: var(--rose); color: #fff; padding: .6vh 2vw; border-radius: 999px; font-size: 3vh; white-space: nowrap; }
+
+    /* מי מאיתנו */
+    .tally { display: grid; gap: 1.6vh; width: min(900px, 85vw); }
+    .tally .bar { display: grid; grid-template-columns: 22vw 1fr; gap: 2vw; align-items: center; text-align: right; }
+    .tally .nm { font-size: 3.2vh; font-weight: 800; }
+    .tally .fill { background: var(--fire); border-radius: 999px; padding: 1vh 2vh; font-weight: 800; font-size: 2.6vh; color: #1b1035; min-width: 6vh; transform-origin: right; animation: grow .6s both; }
+    .tally .voters { font-size: 1.9vh; color: var(--muted); grid-column: 2; }
+    @keyframes grow { from { transform: scaleX(0); } }
+
+    /* תצייר את זה */
+    .drawwrap { display: grid; grid-template-columns: auto 1fr; gap: 3vw; align-items: center; width: min(1300px, 92vw); }
+    .board-canvas { width: 62vh; height: 62vh; background: #fff; border-radius: var(--radius); display: block; }
+    .side { display: flex; flex-direction: column; gap: 2vh; align-items: center; }
+    .hint-word { display: flex; gap: .8vh; flex-wrap: wrap; justify-content: center; }
+    .hint-word .ch { width: 5vh; height: 6vh; border-bottom: .6vh solid var(--sun); font-size: 4.5vh; font-weight: 800; display: grid; place-items: center; }
+    .hint-word .sp { width: 3vh; }
+    .feed { display: grid; gap: 1vh; font-size: 2.4vh; color: var(--muted); min-height: 10vh; }
+    .feed b { color: var(--ink); }
+
+    /* כפתור סאונד */
+    .snd { position: fixed; bottom: 2vh; left: 2vw; z-index: 10; padding: 10px 16px; font-size: 18px; background: var(--card); color: var(--ink); box-shadow: none; }
+    .snd.pulse { background: var(--sun); color: #1b1035; animation: pulse .8s infinite alternate; }
+
+    /* ניקוד */
+    .board { width: min(800px, 80vw); display: grid; gap: 1.4vh; }
+    .row { display: flex; justify-content: space-between; background: var(--card); padding: 1.6vh 3vh; border-radius: var(--radius); font-size: 3.2vh; font-weight: 800; }
+    .row:first-child { background: var(--sun); color: #1b1035; }
+    .winner { font-size: 9vh; margin: 0; }
+  </style>
+</head>
+<body>
+  <div id="app"><div class="stage"><div class="question">מתחבר…</div></div></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>window.GAMES_UI = {};</script>
+  <script src="/games/charta.js"></script>
+  <script src="/games/punch.js"></script>
+  <script src="/games/mostlikely.js"></script>
+  <script src="/games/draw.js"></script>
+  <script src="/sound.js"></script>
+  <script src="/board.js"></script>
+  <button id="snd" class="snd pulse">🔈 לחצו כאן להפעלת סאונד</button>
+  <script>
+    const socket = io();
+    const app = document.getElementById('app');
+    let state = null, receivedAt = 0, lanBase = null;
+
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const q = text => esc(text).replace('___', '<span class="blank">&nbsp;</span>');
+    const pts = n => `<bdi dir="ltr">+${Number(n).toLocaleString('he-IL')}</bdi>`;
+
+    fetch('/api/info').then(r => r.json()).then(i => { lanBase = i.lanBase; if (state) render(); }).catch(() => {});
+    function joinBase() {
+      const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+      return (local && lanBase) ? lanBase : location.origin;
+    }
+
+    function createRoom() { socket.emit('host:create', {}, res => sessionStorage.setItem('hostCode', res.code)); }
+    socket.on('connect', () => {
+      const saved = sessionStorage.getItem('hostCode');
+      if (saved) socket.emit('host:resume', { code: saved }, res => { if (!res.ok) createRoom(); });
+      else createRoom();
+    });
+    socket.on('state', s => {
+      const prev = state;
+      state = s; receivedAt = Date.now();
+      if (s.g) Board.sync(s.g, false);
+      render();
+      sounds(prev, s);
+    });
+    socket.on('draw:seg', seg => Board.applySeg(seg));
+    socket.on('draw:clear', () => Board.clear());
+
+    // ---------- סאונד ----------
+    const sndBtn = document.getElementById('snd');
+    function sndLabel() {
+      sndBtn.textContent = !SFX.enabled ? '🔈 לחצו כאן להפעלת סאונד' : SFX.muted ? '🔇' : '🔊';
+      sndBtn.classList.toggle('pulse', !SFX.enabled);
+    }
+    sndBtn.onclick = e => {
+      e.stopPropagation();
+      if (!SFX.enabled) { SFX.enable(); SFX.fx.pop(); }
+      else SFX.setMuted(!SFX.muted);
+      sndLabel();
+    };
+    document.addEventListener('click', () => { if (!SFX.enabled) { SFX.enable(); sndLabel(); } });
+
+    function sounds(prev, s) {
+      SFX.music(s.phase === 'lobby' || !s.g ? 'lobby' : s.g.phase === 'end' ? null : s.gameId);
+      if (!prev) return;
+      if (s.players.length > prev.players.length) SFX.fx.pop();
+      const pg = prev.g, g = s.g, ui = GAMES_UI[s.gameId];
+      if (!g) return;
+      if (!pg || prev.gameId !== s.gameId || prev.phase !== 'playing') { SFX.fx.whoosh(); return; }
+      if (g.phase !== pg.phase || g.round !== pg.round) {
+        if (g.phase === 'end') SFX.fx.fanfare();
+        else if (g.phase === 'scores') SFX.fx.coin();
+        else if (ui.sfx) ui.sfx(pg, g, SFX);
+        else SFX.fx.whoosh();
+      } else if (ui.sfxSame) ui.sfxSame(pg, g, SFX);
+      else if ((g.done || []).length > (pg.done || []).length) SFX.fx.blip();
+    }
+
+    // כלים משותפים שכל משחק מקבל
+    const ctx = {
+      esc, q, pts,
+      timer: () => `<div class="timer big-timer" data-timer></div>`,
+      chips(doneIds) {
+        const done = new Set(doneIds || []);
+        return `<div class="chips">${state.players.map(p =>
+          `<span class="chip ${done.has(p.id) ? 'done' : ''} ${p.connected ? '' : 'off'} ${p.id === state.vipId ? 'vip' : ''}">${esc(p.name)}${done.has(p.id) ? ' ✓' : ''}</span>`
+        ).join('') || '<span class="muted">עוד אין שחקנים…</span>'}</div>`;
+      },
+      roundTag(g) {
+        const dbl = g.multiplier > 1 ? ` <span class="round-tag double">סיבוב אחרון – ניקוד כפול!</span>` : '';
+        return `<div><span class="round-tag">סיבוב ${g.round} מתוך ${g.totalRounds}</span>${dbl}</div>`;
+      },
+    };
+
+    function scoreboard() {
+      const rows = [...state.players].sort((a, b) => b.score - a.score);
+      return `<div class="board">${rows.map((p, i) =>
+        `<div class="row pop" style="animation-delay:${i * 0.12}s"><span>${i + 1}. ${esc(p.name)}</span><span>${p.score.toLocaleString('he-IL')}</span></div>`
+      ).join('')}</div>`;
+    }
+
+    function lobby() {
+      const s = state;
+      const url = `${joinBase()}/play?code=${s.code}`;
+      const vip = s.players.find(p => p.id === s.vipId);
+      const count = s.players.filter(p => p.connected).length;
+      return `
+        <h1 class="title logo">קומ<span>זיץ</span> 🔥</h1>
+        <div class="join">
+          <img class="qr" src="/qr.svg?d=${encodeURIComponent(url)}" alt="">
+          <div>
+            <div class="muted" style="font-size:2.8vh">היכנסו מהטלפון ל:</div>
+            <div class="url">${esc(joinBase().replace(/^https?:\/\//, ''))}/play</div>
+            <div class="code">${s.code}</div>
+          </div>
+        </div>
+        <div class="menu">${s.games.map(g => `
+          <div class="game-card" style="opacity:${count >= g.minPlayers ? 1 : .55}">
+            <div class="em">${g.emoji}</div><h3>${esc(g.name)}</h3><p>${esc(g.desc)}</p>
+            <div class="min">${g.minPlayers}–8 שחקנים</div>
+          </div>`).join('')}</div>
+        ${ctx.chips([])}
+        <div class="muted hint">${!s.players.length ? 'מחכים לשחקנים…' : `${esc(vip?.name)} 👑 בוחר/ת משחק מהטלפון`}</div>`;
+    }
+
+    function render() {
+      const s = state;
+      const game = s.games.find(g => g.id === s.gameId);
+      const title = s.phase === 'playing' && game
+        ? `<div class="logo">${game.emoji} ${esc(game.name)}</div>`
+        : `<div class="logo">קומ<span>זיץ</span></div>`;
+      const header = `<header>${title}<div class="muted">קוד חדר: <b style="color:var(--sun);direction:ltr;display:inline-block">${s.code}</b></div></header>`;
+
+      let body;
+      if (s.phase === 'lobby' || !s.g) body = lobby();
+      else if (s.g.phase === 'scores') body = `<div class="question">הניקוד אחרי סיבוב ${s.g.round}</div>${scoreboard()}`;
+      else if (s.g.phase === 'end') {
+        const top = [...s.players].sort((a, b) => b.score - a.score)[0];
+        body = `<h1 class="winner pop">🏆 ${esc(top?.name || '')}</h1>
+          <div class="question" style="font-size:4vh">ניצחון ב${esc(game.name)}!</div>
+          ${scoreboard()}
+          <div class="muted hint">👑 ה-VIP יכול לשחק שוב או לחזור לתפריט מהטלפון</div>`;
+      }
+      else body = GAMES_UI[s.gameId].host(s.g, ctx, s);
+
+      app.innerHTML = header + `<div class="stage">${body}</div>`;
+      if (s.phase === 'playing' && s.g && GAMES_UI[s.gameId].hostMount) GAMES_UI[s.gameId].hostMount(s.g);
+      tick();
+    }
+
+    let lastLeft = null;
+    function tick() {
+      const el = document.querySelector('[data-timer]');
+      if (!el || !state || state.remainingMs == null) return;
+      const left = Math.max(0, Math.ceil((state.remainingMs - (Date.now() - receivedAt)) / 1000));
+      el.textContent = left;
+      el.classList.toggle('low', left <= 10);
+      if (left !== lastLeft && left > 0 && left <= 5) SFX.fx.tick();
+      lastLeft = left;
+    }
+    setInterval(tick, 250);
+  </script>
+</body>
+</html>

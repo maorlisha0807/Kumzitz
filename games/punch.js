@@ -1,0 +1,168 @@
+// פאנץ' – כל שאלה מגיעה לשני שחקנים, שניהם עונים, וכל השאר מצביעים מי יותר מצחיק
+const { shuffle } = require('../lib/util');
+const PROMPTS = require('../data/punch.json');
+
+const ROUNDS = 2;
+const WRITE_MS = 90_000;
+const VOTE_MS = 20_000;
+const RESULT_MS = 7_000;
+const SCORES_MS = 7_000;
+const POINTS_PER_VOTE = 100;
+const PUNCH_BONUS = 250; // כל המצביעים בחרו באותה תשובה
+const MAX_LEN = 60;
+
+const mult = g => (g.round === ROUNDS ? 2 : 1);
+
+function drawPrompt(g) {
+  if (!g.deck.length) g.deck = shuffle(PROMPTS);
+  return g.deck.pop();
+}
+
+function nextRound(room, api) {
+  const g = room.g;
+  g.round++;
+  if (g.round > ROUNDS) {
+    api.clearTimer();
+    g.phase = 'end';
+    return api.broadcast();
+  }
+  // כל שחקן מקבל שתי שאלות, וכל שאלה מגיעה בדיוק לשני שחקנים (סידור מעגלי)
+  const ids = shuffle(api.active().map(p => p.id));
+  const n = ids.length;
+  g.matchups = ids.map((id, i) => ({
+    prompt: drawPrompt(g), a: id, b: ids[(i + 1) % n], ansA: null, ansB: null, votes: new Map(),
+  }));
+  g.m = -1;
+  g.result = null;
+  g.phase = 'writing';
+  api.timer(WRITE_MS, () => startVoting(room, api, 0));
+  api.broadcast();
+}
+
+const todo = (g, pid) => g.matchups
+  .map((mu, mi) => ({ mu, mi }))
+  .filter(({ mu }) => (mu.a === pid && mu.ansA == null) || (mu.b === pid && mu.ansB == null));
+
+const voters = (g, api) => {
+  const mu = g.matchups[g.m];
+  return api.active().filter(p => p.id !== mu.a && p.id !== mu.b);
+};
+
+function startVoting(room, api, index) {
+  const g = room.g;
+  // מדלגים על התמודדויות שאף אחד לא ענה בהן
+  while (index < g.matchups.length && g.matchups[index].ansA == null && g.matchups[index].ansB == null) index++;
+  if (index >= g.matchups.length) return toScores(room, api);
+  g.m = index;
+  const mu = g.matchups[index];
+  // אם רק צד אחד ענה, או שאין מצביעים – ישר לתוצאה
+  if (mu.ansA == null || mu.ansB == null || !voters(g, api).length) return toResult(room, api);
+  g.phase = 'voting';
+  api.timer(VOTE_MS, () => toResult(room, api));
+  api.broadcast();
+}
+
+function toResult(room, api) {
+  const g = room.g;
+  const mu = g.matchups[g.m];
+  const m = mult(g);
+  const votesA = [...mu.votes].filter(([, s]) => s === 'a').map(([id]) => api.name(id)).filter(Boolean);
+  const votesB = [...mu.votes].filter(([, s]) => s === 'b').map(([id]) => api.name(id)).filter(Boolean);
+  let ptsA = votesA.length * POINTS_PER_VOTE * m;
+  let ptsB = votesB.length * POINTS_PER_VOTE * m;
+  let punch = null;
+  if (mu.ansA != null && mu.ansB == null) { punch = 'a'; ptsA += PUNCH_BONUS * m; }
+  else if (mu.ansB != null && mu.ansA == null) { punch = 'b'; ptsB += PUNCH_BONUS * m; }
+  else if (votesA.length && !votesB.length) { punch = 'a'; ptsA += PUNCH_BONUS * m; }
+  else if (votesB.length && !votesA.length) { punch = 'b'; ptsB += PUNCH_BONUS * m; }
+  api.addScore(mu.a, ptsA);
+  api.addScore(mu.b, ptsB);
+  g.result = { votesA, votesB, ptsA, ptsB, punch, nameA: api.name(mu.a), nameB: api.name(mu.b) };
+  g.phase = 'result';
+  api.timer(RESULT_MS, () => startVoting(room, api, g.m + 1));
+  api.broadcast();
+}
+
+function toScores(room, api) {
+  const g = room.g;
+  g.phase = 'scores';
+  api.timer(SCORES_MS, () => nextRound(room, api));
+  api.broadcast();
+}
+
+function check(room, api) {
+  const g = room.g;
+  const active = api.active();
+  if (!active.length) return;
+  if (g.phase === 'writing' && active.every(p => !todo(g, p.id).length)) startVoting(room, api, 0);
+  else if (g.phase === 'voting' && voters(g, api).every(p => g.matchups[g.m].votes.has(p.id))) toResult(room, api);
+}
+
+module.exports = {
+  id: 'punch',
+  name: "פאנץ'",
+  emoji: '🎤',
+  desc: 'עונים על שאלות מצחיקות, והקהל מצביע מי יותר מצחיק',
+  minPlayers: 3,
+
+  start(room, api) {
+    room.g = { phase: null, round: 0, deck: shuffle(PROMPTS), matchups: [], m: -1, result: null };
+    nextRound(room, api);
+  },
+
+  action(room, api, player, type, payload) {
+    const g = room.g;
+    if (type === 'answer') {
+      if (g.phase !== 'writing') return { ok: false };
+      const mu = g.matchups[Number(payload.mi)];
+      if (!mu || (mu.a !== player.id && mu.b !== player.id)) return { ok: false };
+      const side = mu.a === player.id ? 'ansA' : 'ansB';
+      if (mu[side] != null) return { ok: false, error: 'כבר ענית על זה' };
+      const text = String(payload.text || '').trim().slice(0, MAX_LEN);
+      if (!text) return { ok: false, error: 'תכתוב משהו 🙂' };
+      mu[side] = text;
+      api.broadcast();
+      check(room, api);
+      return { ok: true };
+    }
+    if (type === 'vote') {
+      if (g.phase !== 'voting') return { ok: false };
+      const mu = g.matchups[g.m];
+      if (player.id === mu.a || player.id === mu.b) return { ok: false, error: 'אי אפשר להצביע כשאתה בהתמודדות' };
+      if (mu.votes.has(player.id)) return { ok: false, error: 'כבר הצבעת' };
+      if (!['a', 'b'].includes(payload.side)) return { ok: false };
+      mu.votes.set(player.id, payload.side);
+      api.broadcast();
+      check(room, api);
+      return { ok: true };
+    }
+    return { ok: false };
+  },
+
+  view(room, player) {
+    const g = room.g;
+    const v = { phase: g.phase, round: g.round, totalRounds: ROUNDS, multiplier: mult(g), done: [] };
+    if (g.phase === 'writing') {
+      v.done = [...room.players.keys()].filter(id => !todo(g, id).length);
+      if (player) v.myTodo = todo(g, player.id).map(({ mu, mi }) => ({ mi, prompt: mu.prompt }));
+    }
+    if (['voting', 'result'].includes(g.phase)) {
+      const mu = g.matchups[g.m];
+      v.matchup = { index: g.m + 1, total: g.matchups.length, prompt: mu.prompt, a: mu.ansA, b: mu.ansB };
+      if (g.phase === 'voting') {
+        v.done = [...mu.votes.keys()];
+        if (player) {
+          v.inMatchup = player.id === mu.a || player.id === mu.b;
+          v.myVote = mu.votes.get(player.id) || null;
+        }
+      }
+      if (g.phase === 'result') {
+        v.result = g.result;
+        if (player) v.myGain = player.id === mu.a ? g.result.ptsA : player.id === mu.b ? g.result.ptsB : 0;
+      }
+    }
+    return v;
+  },
+
+  playerLeft(room, api) { check(room, api); },
+};

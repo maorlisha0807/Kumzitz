@@ -1,0 +1,91 @@
+@import url('https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap');
+
+:root {
+  --bg: #1b1035;
+  --bg2: #2a1a52;
+  --card: #34226a;
+  --ink: #fff7ea;
+  --muted: #c9b9f0;
+  --fire: #ff7a3d;
+  --sun: #ffc94a;
+  --mint: #3ee0a8;
+  --rose: #ff5c8a;
+  --radius: 18px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: radial-gradient(circle at 50% -10%, #4a2a8a 0%, var(--bg) 60%) fixed;
+  color: var(--ink);
+  font-family: 'Rubik', system-ui, sans-serif;
+  direction: rtl;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  border-radius: var(--radius);
+  padding: 14px 22px;
+  font-weight: 800;
+  background: var(--fire);
+  color: #1b1035;
+  box-shadow: 0 5px 0 #b44a1c;
+  transition: transform .08s, box-shadow .08s;
+}
+button:active { transform: translateY(4px); box-shadow: 0 1px 0 #b44a1c; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.secondary { background: var(--card); color: var(--ink); box-shadow: 0 5px 0 #1a0f38; }
+
+input {
+  font: inherit;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 3px solid transparent;
+  background: #fff;
+  color: #1b1035;
+  font-size: 1.2rem;
+  outline: none;
+}
+input:focus { border-color: var(--sun); }
+
+.logo { font-weight: 800; letter-spacing: -1px; }
+.logo span { color: var(--fire); }
+.muted { color: var(--muted); }
+.blank {
+  display: inline-block;
+  min-width: 3.5em;
+  border-bottom: .12em solid var(--sun);
+  margin: 0 .15em;
+}
+.error { color: var(--rose); font-weight: 600; min-height: 1.4em; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.chip {
+  background: var(--card);
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-weight: 600;
+  transition: background .2s;
+}
+.chip.done { background: var(--mint); color: #1b1035; }
+.chip.off { opacity: .4; }
+.chip.vip::after { content: ' 👑'; }
+
+.timer {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--sun);
+}
+.timer.low { color: var(--rose); animation: pulse .5s infinite alternate; }
+
+@keyframes pulse { to { transform: scale(1.15); } }
+@keyframes pop {
+  from { opacity: 0; transform: translateY(20px) scale(.95); }
+  to { opacity: 1; transform: none; }
+}
+.pop { animation: pop .45s both; }

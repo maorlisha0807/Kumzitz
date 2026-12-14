@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#1b1035">
+  <title>קומזיץ – שחקן</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    #app { min-height: 100vh; padding: 20px 18px 40px; display: flex; flex-direction: column; gap: 18px; max-width: 520px; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; }
+    .top .logo { font-size: 1.4rem; }
+    .me { background: var(--card); border-radius: 999px; padding: 6px 14px; font-weight: 600; }
+    .center { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; text-align: center; }
+    .big { font-size: 1.5rem; font-weight: 800; line-height: 1.35; }
+    .emoji { font-size: 4rem; }
+    label { font-weight: 600; text-align: right; }
+    form { display: grid; gap: 12px; }
+    .opt { width: 100%; text-align: right; background: #fff; color: #1b1035; box-shadow: 0 5px 0 #9d8fc7; font-size: 1.15rem; }
+    .opt.mine { background: var(--card); color: var(--muted); box-shadow: none; }
+    .list { display: grid; gap: 14px; }
+    .timer { font-size: 1.4rem; }
+    .gain { font-size: 3rem; font-weight: 800; color: var(--mint); }
+    .gcard { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: center; text-align: right; }
+    .gcard .em { font-size: 2.2rem; grid-row: span 2; }
+    .gcard small { font-weight: 400; opacity: .8; }
+    .pad { width: 100%; aspect-ratio: 1; background: #fff; border-radius: var(--radius); touch-action: none; display: block; }
+    .pad.view { width: 78%; margin: 0 auto; }
+    .colors { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; }
+    .color { width: 34px; height: 34px; padding: 0; border-radius: 50%; box-shadow: none; border: 3px solid transparent; font-size: 16px; }
+    .color.active { border-color: var(--sun); transform: scale(1.15); }
+    .hint-word { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .hint-word .ch { width: 26px; height: 32px; border-bottom: 3px solid var(--sun); font-size: 1.3rem; font-weight: 800; display: grid; place-items: center; }
+    .hint-word .sp { width: 14px; }
+    #code { direction: ltr; text-align: center; letter-spacing: 8px; font-size: 1.8rem; font-weight: 800; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>window.GAMES_UI = {};</script>
+  <script src="/games/charta.js"></script>
+  <script src="/games/punch.js"></script>
+  <script src="/games/mostlikely.js"></script>
+  <script src="/games/draw.js"></script>
+  <script src="/sound.js"></script>
+  <script src="/board.js"></script>
+  <script>
+    const socket = io();
+    const app = document.getElementById('app');
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const q = text => esc(text).replace('___', '<span class="blank">&nbsp;</span>');
+    const store = {
+      get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+      set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+      del(k) { try { localStorage.removeItem(k); } catch {} },
+    };
+
+    let state = null, receivedAt = 0, joined = false, lastKey = '', errorMsg = '';
+
+    // ---------- הצטרפות ----------
+    function showJoin(msg = '') {
+      joined = false; lastKey = '';
+      const urlCode = new URLSearchParams(location.search).get('code') || store.get('code') || '';
+      app.innerHTML = `
+        <div class="center">
+          <div class="logo big" style="font-size:2.6rem">קומ<span>זיץ</span> 🔥</div>
+          <form id="join">
+            <label for="code">קוד חדר (מופיע על המסך)</label>
+            <input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" value="${esc(urlCode)}">
+            <label for="name">איך קוראים לך?</label>
+            <input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}">
+            <div class="error">${esc(msg)}</div>
+            <button type="submit">יאללה, נכנסים</button>
+          </form>
+        </div>`;
+      document.getElementById('join').onsubmit = e => {
+        e.preventDefault();
+        const code = document.getElementById('code').value.trim();
+        const nm = document.getElementById('name').value.trim();
+        store.set('name', nm);
+        socket.emit('player:join', { code, name: nm }, res => {
+          if (!res.ok) return showJoin(res.error);
+          store.set('code', res.code); store.set('playerId', res.playerId);
+          joined = true;
+        });
+      };
+    }
+
+    socket.on('connect', () => {
+      const code = store.get('code'), playerId = store.get('playerId');
+      const urlCode = new URLSearchParams(location.search).get('code');
+      if (code && playerId && (!urlCode || urlCode === code)) {
+        socket.emit('player:join', { code, playerId }, res => {
+          if (res.ok) joined = true;
+          else { store.del('playerId'); showJoin(); }
+        });
+      } else if (!joined) showJoin();
+    });
+
+    socket.on('state', s => {
+      state = s; receivedAt = Date.now();
+      if (s.g) Board.sync(s.g, !!s.g.isDrawer);
+      render();
+    });
+    socket.on('draw:seg', seg => Board.applySeg(seg));
+    socket.on('draw:clear', () => Board.clear());
+    // דפדפנים מאפשרים סאונד רק אחרי נגיעה במסך
+    document.addEventListener('pointerdown', () => { if (!SFX.enabled) SFX.enable(); });
+
+    function send(event, payload) {
+      socket.emit(event, payload, res => {
+        if (res && !res.ok && res.error) { SFX.fx.buzz(); errorMsg = res.error; lastKey = ''; render(); return; }
+        if (res && res.ok && event === 'game:action' && payload.type !== 'draw') res.correct ? SFX.fx.correct() : SFX.fx.tap();
+        if (errorMsg) { errorMsg = ''; lastKey = ''; render(); }
+      });
+    }
+    const act = (type, payload) => send('game:action', { type, payload });
+
+    // ---------- תצוגה ----------
+    function rankOf(s) {
+      return [...s.players].sort((a, b) => b.score - a.score).findIndex(p => p.id === s.me.id) + 1;
+    }
+
+    function shell(s) {
+      const count = s.players.filter(p => p.connected).length;
+      const err = `<div class="error">${esc(errorMsg)}</div>`;
+      const vipName = esc(s.players.find(p => p.id === s.vipId)?.name || 'ה-VIP');
+
+      if (s.phase === 'lobby' || !s.g) {
+        const menu = s.me.isVip
+          ? `<div class="muted">בחר/י משחק:</div><div class="list">${s.games.map(g => `
+              <button class="gcard ${count >= g.minPlayers ? '' : 'secondary'}" data-start="${g.id}" ${count >= g.minPlayers ? '' : 'disabled'}>
+                <span class="em">${g.emoji}</span><span>${esc(g.name)}</span>
+                <small>${count >= g.minPlayers ? esc(g.desc) : `צריך לפחות ${g.minPlayers} שחקנים`}</small>
+              </button>`).join('')}</div>`
+          : `<div class="muted">${vipName} 👑 בוחר/ת משחק…</div>`;
+        return { key: ['lobby', s.me.isVip, count, errorMsg].join('|'),
+          html: `<div class="center"><div class="emoji">🔥</div><div class="big">את/ה בפנים!</div>${menu}${err}</div>` };
+      }
+      if (s.g.phase === 'scores') {
+        return { key: 'scores' + s.g.round,
+          html: `<div class="center"><div class="emoji">📊</div><div class="big">את/ה במקום ${rankOf(s)}</div>
+            <div class="muted">${s.me.score.toLocaleString('he-IL')} נקודות</div></div>` };
+      }
+      if (s.g.phase === 'end') {
+        const place = rankOf(s);
+        const vip = s.me.isVip
+          ? `<button data-start="${s.gameId}">שוב! 🔁</button><button class="secondary" data-menu>לתפריט המשחקים</button>`
+          : `<div class="muted">מחכים ש${vipName} 👑 יבחר/תבחר מה עכשיו</div>`;
+        return { key: ['end', s.me.isVip, errorMsg].join('|'),
+          html: `<div class="center" ${place === 1 ? 'data-sfx="fanfare"' : ''}><div class="emoji">${['🏆', '🥈', '🥉'][place - 1] || '🎭'}</div>
+            <div class="big">סיימת במקום ${place}</div>${vip}${err}</div>` };
+      }
+      return GAMES_UI[s.gameId].player(s.g, { esc, q, err, errorMsg, act, timer: '<div class="timer" data-timer></div>' }, s);
+    }
+
+    function render() {
+      if (!state || !state.me) return;
+      const s = state;
+      const { key, html, mount } = shell(s);
+      const meHtml = `${esc(s.me.name)}${s.me.isVip ? ' 👑' : ''} · ${s.me.score.toLocaleString('he-IL')}`;
+      // מרנדרים מחדש רק כשמשהו רלוונטי השתנה – כדי לא למחוק טקסט שהשחקן מקליד או ציור באמצע
+      const fullKey = [s.phase, s.gameId, key].join('#');
+      if (fullKey === lastKey) {
+        const me = app.querySelector('.me');
+        if (me) me.innerHTML = meHtml;
+        return tick();
+      }
+      lastKey = fullKey;
+
+      const typed = document.querySelector('input[data-keep]');
+      const typedId = typed?.dataset.keep, typedVal = typed?.value;
+
+      const game = s.games.find(g => g.id === s.gameId);
+      const title = s.phase === 'playing' && game ? `${game.emoji} ${esc(game.name)}` : 'קומ<span>זיץ</span>';
+      app.innerHTML = `<div class="top"><div class="logo">${title}</div>
+        <div class="me">${meHtml}</div></div>${html}`;
+
+      const again = document.querySelector('input[data-keep]');
+      if (again && typedVal && again.dataset.keep === typedId) again.value = typedVal;
+      if (again) again.focus();
+
+      // חיבור כפתורים וטפסים בצורה גנרית
+      app.querySelectorAll('[data-start]').forEach(b => b.onclick = () => send('vip:start', { gameId: b.dataset.start }));
+      app.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => send('vip:menu'));
+      app.querySelectorAll('button[data-act]').forEach(b => b.onclick = () => act(b.dataset.act, JSON.parse(b.dataset.payload || '{}')));
+      app.querySelectorAll('form[data-act]').forEach(f => f.onsubmit = e => {
+        e.preventDefault();
+        const input = f.querySelector('input');
+        act(f.dataset.act, { ...JSON.parse(f.dataset.payload || '{}'), text: input.value });
+        if (f.dataset.act === 'guess') input.value = '';
+      });
+      if (mount) mount(app);
+      // סאונד בטלפון: נקודות, ניצחון
+      const sfx = app.querySelector('[data-sfx]');
+      if (sfx) SFX.fx[sfx.dataset.sfx]();
+      else if (app.querySelector('.gain')) SFX.fx.coin();
+      tick();
+    }
+
+    function tick() {
+      const el = document.querySelector('[data-timer]');
+      if (!el || !state || state.remainingMs == null) return;
+      const left = Math.max(0, Math.ceil((state.remainingMs - (Date.now() - receivedAt)) / 1000));
+      el.textContent = `⏱ ${left}`;
+      el.classList.toggle('low', left <= 10);
+    }
+    setInterval(tick, 250);
+  </script>
+</body>
+</html>
