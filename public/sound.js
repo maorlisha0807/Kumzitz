@@ -99,6 +99,9 @@ const SFX = (() => {
     punch:      { bpm: 126, roots: [-26, -21, -19, -26], arp: [0, 4, 7, 12, 7, 4, 12, 16], wave: 'triangle', hat: true },
     mostlikely: { bpm: 104, roots: [-28, -31, -26, -21], arp: [0, 4, 7, 11, 7, 4, 0, 7], wave: 'sine', hat: true },
     draw:       { bpm: 90,  roots: [-19, -22, -26, -24], arp: [0, 7, 12, 14, 12, 7, 14, 19], wave: 'sine', hat: false },
+    spy:        { bpm: 84,  roots: [-24, -24, -23, -24], arp: [0, 3, 6, 3, 0, 3, 7, 6], wave: 'square', hat: true, soft: true },
+    twotruths:  { bpm: 108, roots: [-26, -29, -24, -31], arp: [0, 4, 7, 9, 7, 4, 9, 12], wave: 'triangle', hat: true },
+    scale:      { bpm: 98,  roots: [-21, -19, -24, -26], arp: [0, 5, 9, 12, 9, 5, 12, 17], wave: 'sine', hat: true },
   };
 
   function startLoop() {

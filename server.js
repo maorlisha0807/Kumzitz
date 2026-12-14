@@ -19,7 +19,7 @@ const MAX_PLAYERS = 8;
 // ---------- המשחקים ----------
 // כל משחק הוא מודול בתיקייה games/ עם: id, name, emoji, desc, minPlayers, start, action, view, playerLeft
 const GAMES = Object.fromEntries(
-  ['charta', 'punch', 'mostlikely', 'draw'].map(id => [id, require(`./games/${id}`)])
+  ['charta', 'punch', 'mostlikely', 'draw', 'spy', 'twotruths', 'scale'].map(id => [id, require(`./games/${id}`)])
 );
 const GAME_LIST = Object.values(GAMES).map(g => ({
   id: g.id, name: g.name, emoji: g.emoji, desc: g.desc, minPlayers: g.minPlayers,

@@ -1,0 +1,132 @@
+// על הסקאלה – שחקן אחד רואה נקודה סודית על סקאלה ונותן רמז, כולם מנחשים איפה היא
+const { shuffle } = require('../lib/util');
+const PAIRS = require('../data/scale.json');
+
+const CLUE_MS = 50_000;
+const GUESS_MS = 30_000;
+const REVEAL_MS = 9_000;
+const MAX_ROUNDS = 8;
+
+const mult = g => (g.round === g.total ? 2 : 1);
+function points(dist) {
+  if (dist <= 4) return 400;
+  if (dist <= 10) return 250;
+  if (dist <= 18) return 100;
+  return 0;
+}
+
+function nextRound(room, api) {
+  const g = room.g;
+  g.round++;
+  if (g.round > g.total) {
+    api.clearTimer();
+    g.phase = 'end';
+    return api.broadcast();
+  }
+  // הרומז הבא ברשימה שעדיין מחובר
+  let giver = null;
+  for (let i = 0; i < g.order.length && !giver; i++) {
+    const id = g.order[(g.round - 1 + i) % g.order.length];
+    if (api.player(id)?.connected) giver = id;
+  }
+  if (!giver) { g.phase = 'end'; return api.broadcast(); }
+  if (!g.deck.length) g.deck = shuffle(PAIRS);
+  g.giver = giver;
+  g.pair = g.deck.pop();
+  g.target = 5 + Math.floor(Math.random() * 91);
+  g.clue = null;
+  g.guesses = new Map();
+  g.result = null;
+  g.phase = 'clue';
+  api.timer(CLUE_MS, () => nextRound(room, api)); // בלי רמז – ממשיכים הלאה
+  api.broadcast();
+}
+
+function toReveal(room, api) {
+  const g = room.g;
+  const m = mult(g);
+  const list = [];
+  let sum = 0;
+  for (const [pid, value] of g.guesses) {
+    const pts = points(Math.abs(value - g.target)) * m;
+    sum += pts;
+    api.addScore(pid, pts);
+    list.push({ id: pid, name: api.name(pid), value, pts });
+  }
+  const giverGain = list.length ? Math.round(sum / list.length) : 0;
+  api.addScore(g.giver, giverGain);
+  g.result = { target: g.target, guesses: list.sort((a, b) => b.pts - a.pts), giverGain };
+  g.phase = 'reveal';
+  api.timer(REVEAL_MS, () => nextRound(room, api));
+  api.broadcast();
+}
+
+function check(room, api) {
+  const g = room.g;
+  if (['clue', 'guessing'].includes(g.phase) && !api.player(g.giver)?.connected) return nextRound(room, api);
+  if (g.phase === 'guessing') {
+    const guessers = api.active().filter(p => p.id !== g.giver);
+    if (guessers.length && guessers.every(p => g.guesses.has(p.id))) toReveal(room, api);
+  }
+}
+
+module.exports = {
+  id: 'scale',
+  name: 'על הסקאלה',
+  emoji: '📏',
+  desc: 'רמז אחד, סקאלה אחת. כמה קרוב תצליחו לפגוע?',
+  minPlayers: 2,
+
+  start(room, api) {
+    const order = shuffle(api.active().map(p => p.id));
+    const total = Math.min(MAX_ROUNDS, order.length >= 4 ? order.length : order.length * 2);
+    room.g = { phase: null, round: 0, total, order, deck: shuffle(PAIRS), guesses: new Map() };
+    nextRound(room, api);
+  },
+
+  action(room, api, player, type, payload) {
+    const g = room.g;
+    if (type === 'clue') {
+      if (g.phase !== 'clue' || player.id !== g.giver) return { ok: false };
+      const text = String(payload.text || '').trim().slice(0, 40);
+      if (!text) return { ok: false, error: 'כתבו רמז 🙂' };
+      g.clue = text;
+      g.phase = 'guessing';
+      api.timer(GUESS_MS, () => toReveal(room, api));
+      api.broadcast();
+      return { ok: true };
+    }
+    if (type === 'guess') {
+      if (g.phase !== 'guessing' || player.id === g.giver) return { ok: false };
+      if (g.guesses.has(player.id)) return { ok: false, error: 'כבר ניחשת' };
+      const value = Math.round(Number(payload.value));
+      if (!(value >= 0 && value <= 100)) return { ok: false };
+      g.guesses.set(player.id, value);
+      api.broadcast();
+      check(room, api);
+      return { ok: true };
+    }
+    return { ok: false };
+  },
+
+  view(room, player) {
+    const g = room.g;
+    const v = {
+      phase: g.phase, round: g.round, totalRounds: g.total, multiplier: mult(g),
+      pair: g.pair, giverId: g.giver, giverName: room.players.get(g.giver)?.name,
+      clue: g.clue, done: g.phase === 'guessing' ? [...g.guesses.keys()] : [],
+    };
+    if (g.phase === 'reveal') v.result = g.result;
+    if (player) {
+      v.isGiver = player.id === g.giver;
+      if (v.isGiver) v.target = g.target;
+      v.myGuess = g.guesses.has(player.id) ? g.guesses.get(player.id) : null;
+      if (g.phase === 'reveal') {
+        v.myGain = v.isGiver ? g.result.giverGain : (g.result.guesses.find(x => x.id === player.id)?.pts || 0);
+      }
+    }
+    return v;
+  },
+
+  playerLeft(room, api) { check(room, api); },
+};
