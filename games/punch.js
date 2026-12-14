@@ -3,7 +3,7 @@ const { shuffle } = require('../lib/util');
 const PROMPTS = require('../data/punch.json');
 
 const ROUNDS = 2;
-const WRITE_MS = 90_000;
+const WRITE_MS = 120_000; // שתי דקות לענות
 const VOTE_MS = 20_000;
 const RESULT_MS = 7_000;
 const SCORES_MS = 7_000;
