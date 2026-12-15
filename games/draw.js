@@ -6,8 +6,7 @@ const DRAW_MS = 80_000;
 const REVEAL_MS = 7_000;
 const HINTS_AT = [0.45, 0.7];       // מתי לחשוף אות (חלק מזמן התור)
 const DRAWER_POINTS = 200;          // לצייר, על כל מי שניחש
-const GUESS_POINTS = [600, 500, 400, 300]; // לפי סדר הניחוש
-const MIN_GUESS_POINTS = 200;
+const GUESS_POINTS = 600;  // ניחוש מיידי; מי שמנחש בסוף התור מקבל חצי
 const MAX_STROKES = 500;
 const MAX_POINTS = 3000;
 
@@ -47,6 +46,7 @@ function nextTurn(room, api) {
   g.feed = [];      // ניחושים שגויים אחרונים
   g.revealed = new Set();
   g.phase = 'drawing';
+  g.phaseAt = Date.now();
 
   const letters = [...g.word].map((ch, i) => (ch.trim() && ch !== '-' ? i : -1)).filter(i => i >= 0);
   const pool = shuffle(letters);
@@ -86,10 +86,13 @@ module.exports = {
   emoji: '🎨',
   desc: 'אחד מצייר בטלפון, כולם מנחשים מהמסך',
   minPlayers: 3,
+  rounds: { min: 1, max: 3, def: 1, label: 'סבבים (בכל סבב כל אחד מצייר פעם אחת)' },
 
-  start(room, api) {
+  stop(room) { if (room.g) clearHints(room.g); },
+
+  start(room, api, opts) {
     const ids = shuffle(api.active().map(p => p.id));
-    const order = ids.length <= 3 ? [...ids, ...ids] : ids; // בשלושה – כל אחד מצייר פעמיים
+    const order = Array.from({ length: opts.rounds }, () => ids).flat();
     room.g = { phase: null, turn: 0, order, deck: shuffle(WORDS), strokes: [], guessed: [], feed: [], revealed: new Set(), hintTimers: [] };
     nextTurn(room, api);
   },
@@ -132,7 +135,7 @@ module.exports = {
       if (!text) return { ok: false };
       if (same(text, g.word)) {
         const m = mult(g);
-        const pts = Math.max(MIN_GUESS_POINTS, GUESS_POINTS[g.guessed.length] || 0) * m;
+        const pts = api.speed(GUESS_POINTS * m, g.phaseAt, DRAW_MS);
         g.guessed.push({ id: player.id, pts });
         api.addScore(player.id, pts);
         api.addScore(g.drawer, DRAWER_POINTS * m);

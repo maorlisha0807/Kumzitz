@@ -20,10 +20,12 @@ GAMES_UI.charta = {
         const delay = `style="animation-delay:${i * 1.6}s"`;
         const choosers = r.choosers.length ? `בחרו: ${r.choosers.map(c.esc).join(', ')}` : 'אף אחד לא בחר 😅';
         if (r.isTruth) {
+          // ליד כל מי שזיהה את האמת – כמה נקודות קיבל לפי המהירות
+          const fast = r.choosers.length ? `⚡ ${r.choosers.map((n, k) => `${c.esc(n)} ${c.pts(r.pts[k])}`).join(' · ')}` : 'אף אחד לא זיהה 😅';
           return `<div class="rcard truth pop" ${delay}>
             <div class="ans">✅ ${c.esc(r.text)}</div>
-            <div class="verdict">האמת!${r.choosers.length ? ' ' + c.pts(r.points) : ''}</div>
-            <div class="who">${choosers}</div></div>`;
+            <div class="verdict">האמת!</div>
+            <div class="who">${fast}</div></div>`;
         }
         const author = r.isHouse ? 'שקר של הבית 🏠' : `שקר של ${r.authors.map(c.esc).join(', ')} ${c.pts(r.points)}`;
         return `<div class="rcard lie pop" ${delay}>

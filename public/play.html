@@ -43,6 +43,33 @@
     .spectrum.phone .mk { position: absolute; top: 50%; transform: translate(50%, -50%); font-size: 1.6rem; }
     .spectrum.phone .mk span { display: block; }
     #slider { width: 100%; height: 40px; accent-color: var(--fire); }
+    .nf-phone { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 14px 11vw 20px; margin: 0 -18px; scrollbar-width: none; }
+    .nf-phone::-webkit-scrollbar { display: none; }
+    .nf-tile { flex: 0 0 76vw; max-width: 380px; height: 54vh; max-height: 460px; scroll-snap-align: center; border-radius: 26px; position: relative; overflow: hidden; text-align: right;
+      background: linear-gradient(145deg, var(--c1), var(--c2)); display: flex; flex-direction: column; justify-content: flex-end;
+      transform: scale(.9); opacity: .6; transition: transform .35s cubic-bezier(.22, 1, .36, 1), opacity .3s; }
+    .nf-tile::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(10, 4, 25, .8), transparent 60%); pointer-events: none; }
+    .nf-tile.focused { transform: scale(1); opacity: 1; box-shadow: 0 0 0 4px #fff, 0 14px 30px rgba(0, 0, 0, .45); }
+    .nf-tile.locked .nf-em { filter: grayscale(1); }
+    .nf-em { position: absolute; top: 14px; left: 16px; font-size: 6.5rem; line-height: 1; transform: rotate(-8deg); z-index: 1; }
+    .nf-body { position: relative; z-index: 2; padding: 18px; display: grid; gap: 6px; }
+    .nf-name { font-size: 1.8rem; font-weight: 800; color: #fff; }
+    .nf-desc { font-size: .95rem; color: #f3eaff; line-height: 1.35; }
+    .nf-meta { font-size: .85rem; color: #fff; font-weight: 600; }
+    .nf-pick { margin-top: 8px; background: #fff; color: #1b1035; box-shadow: 0 5px 0 rgba(0, 0, 0, .3); }
+    .nf-mini .nf-tile { margin: 0 auto; height: 40vh; }
+    .sheet { position: fixed; inset: 0; z-index: 20; background: rgba(10, 4, 25, .75); display: flex; align-items: flex-end; backdrop-filter: blur(5px); }
+    .sheet-card { width: 100%; background: var(--bg2); border-radius: 28px 28px 0 0; padding: 24px 22px 36px; display: grid; gap: 12px; text-align: center; animation: slideUp .35s cubic-bezier(.22, 1, .36, 1); }
+    @keyframes slideUp { from { transform: translateY(100%); } }
+    .stepper { display: flex; align-items: center; justify-content: center; gap: 22px; }
+    .stepper span { font-size: 3rem; font-weight: 800; min-width: 70px; color: var(--sun); }
+    .stepper button { width: 64px; height: 64px; padding: 0; font-size: 2rem; border-radius: 50%; }
+    .cd-em { font-size: 7rem; line-height: 1.1; }
+    .cd-num { height: 140px; display: grid; place-items: center; }
+    .cd-pop { display: inline-block; font-size: 6rem; font-weight: 800; color: var(--sun); animation: numPop .9s cubic-bezier(.2, 1.4, .4, 1) both; }
+    .bounce { animation: bounceIn .9s cubic-bezier(.2, 1.4, .4, 1) both; }
+    @keyframes bounceIn { 0% { transform: scale(.2); opacity: 0; } 55% { transform: scale(1.12); opacity: 1; } 75% { transform: scale(.96); } 100% { transform: scale(1); } }
+    @keyframes numPop { 0% { transform: scale(2.6); opacity: 0; } 40% { transform: scale(.9); opacity: 1; } 100% { transform: scale(1); } }
     #code { direction: ltr; text-align: center; letter-spacing: 8px; font-size: 1.8rem; font-weight: 800; }
   </style>
 </head>
@@ -60,6 +87,7 @@
   <script src="/games/scale.js"></script>
   <script src="/sound.js"></script>
   <script src="/board.js"></script>
+  <script src="/catalog.js"></script>
   <script>
     const socket = io();
     const app = document.getElementById('app');
@@ -72,6 +100,7 @@
     };
 
     let state = null, receivedAt = 0, joined = false, lastKey = '', errorMsg = '';
+    let pick = null, phoneFocus = 0, sentFocus = 0; // בחירת משחק בטלפון של ה-VIP
 
     // ---------- הצטרפות ----------
     function showJoin(msg = '') {
@@ -142,16 +171,45 @@
       const err = `<div class="error">${esc(errorMsg)}</div>`;
       const vipName = esc(s.players.find(p => p.id === s.vipId)?.name || 'ה-VIP');
 
+      if (s.phase === 'countdown') {
+        return { key: 'cd' + s.countdown.gameId,
+          html: `<div class="center"><div class="cd-phone" id="cdTile"></div><div class="cd-num" id="cdNum"></div></div>` };
+      }
       if (s.phase === 'lobby' || !s.g) {
-        const menu = s.me.isVip
-          ? `<div class="muted">בחר/י משחק:</div><div class="list">${s.games.map(g => `
-              <button class="gcard ${count >= g.minPlayers ? '' : 'secondary'}" data-start="${g.id}" ${count >= g.minPlayers ? '' : 'disabled'}>
-                <span class="em">${g.emoji}</span><span>${esc(g.name)}</span>
-                <small>${count >= g.minPlayers ? esc(g.desc) : `צריך לפחות ${g.minPlayers} שחקנים`}</small>
-              </button>`).join('')}</div>`
-          : `<div class="muted">${vipName} 👑 בוחר/ת משחק…</div>`;
-        return { key: ['lobby', s.me.isVip, count, errorMsg].join('|'),
-          html: `<div class="center"><div class="emoji">🔥</div><div class="big">את/ה בפנים!</div>${menu}${err}</div>` };
+        const tiles = tileList(s.games);
+        if (!s.me.isVip) {
+          const f = tiles[s.focus] || tiles[0];
+          return { key: ['lobby', false, count, s.focus].join('|'),
+            html: `<div class="center"><div class="big">את/ה בפנים! 🔥</div>
+              <div class="muted">${vipName} 👑 בוחר/ת משחק…</div>
+              <div class="nf-mini">${tileHtml(f, count, esc, 'focused')}</div></div>` };
+        }
+        // ה-VIP: קרוסלה עם החלקה, ואחרי בחירה – כמה סיבובים
+        let sheet = '';
+        if (pick) {
+          const g = s.games.find(x => x.id === pick.gameId);
+          const r = g.rounds;
+          sheet = `<div class="sheet"><div class="sheet-card">
+            <div style="font-size:3.4rem">${g.emoji}</div><div class="big">${esc(g.name)}</div>
+            <div class="muted">${esc(r.label)}</div>
+            <div class="stepper">
+              <button class="secondary" data-step="-1" ${pick.rounds <= r.min ? 'disabled' : ''}>−</button>
+              <span>${pick.rounds}</span>
+              <button class="secondary" data-step="1" ${pick.rounds >= r.max ? 'disabled' : ''}>+</button>
+            </div>
+            ${err}
+            <button data-go>יאללה! 🚀</button>
+            <button class="secondary" data-cancel>חזרה</button>
+          </div></div>`;
+        }
+        return { key: ['lobby', true, count, JSON.stringify(pick), errorMsg].join('|'),
+          html: `<div class="center" style="gap:10px">
+            <div class="big">בחר/י משחק 👑</div>
+            <div class="muted" style="font-size:.9rem">החליקו לצדדים ← →</div>
+            <div class="nf-phone" id="nfp">${tiles.map((g, i) => tileHtml(g, count, esc, '',
+              `<button class="nf-pick" data-pick="${g.id}" ${count < g.minPlayers ? 'disabled' : ''}>${g.id === 'random' ? '🎲 הפתיעו אותנו' : 'בחירה'}</button>`)).join('')}</div>
+            ${pick ? '' : err}${sheet}</div>`,
+          mount: mountCarousel };
       }
       if (s.g.phase === 'scores') {
         return { key: 'scores' + s.g.round,
@@ -161,7 +219,7 @@
       if (s.g.phase === 'end') {
         const place = rankOf(s);
         const vip = s.me.isVip
-          ? `<button data-start="${s.gameId}">שוב! 🔁</button><button class="secondary" data-menu>לתפריט המשחקים</button>`
+          ? `<button data-start="${s.gameId}" data-rounds="${s.rounds}">שוב! 🔁</button><button class="secondary" data-menu>לתפריט המשחקים</button>`
           : `<div class="muted">מחכים ש${vipName} 👑 יבחר/תבחר מה עכשיו</div>`;
         return { key: ['end', s.me.isVip, errorMsg].join('|'),
           html: `<div class="center" ${place === 1 ? 'data-sfx="fanfare"' : ''}><div class="emoji">${['🏆', '🥈', '🥉'][place - 1] || '🎭'}</div>
@@ -197,7 +255,7 @@
       if (again) again.focus();
 
       // חיבור כפתורים וטפסים בצורה גנרית
-      app.querySelectorAll('[data-start]').forEach(b => b.onclick = () => send('vip:start', { gameId: b.dataset.start }));
+      app.querySelectorAll('[data-start]').forEach(b => b.onclick = () => send('vip:start', { gameId: b.dataset.start, rounds: Number(b.dataset.rounds) || undefined }));
       app.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => send('vip:menu'));
       app.querySelectorAll('button[data-act]').forEach(b => b.onclick = () => act(b.dataset.act, JSON.parse(b.dataset.payload || '{}')));
       app.querySelectorAll('form[data-act]').forEach(f => f.onsubmit = e => {
@@ -213,6 +271,86 @@
       else if (app.querySelector('.gain')) SFX.fx.coin();
       tick();
     }
+
+    // ---------- קרוסלה בטלפון ----------
+    function mountCarousel(app) {
+      const box = app.querySelector('#nfp');
+      if (!box) return;
+      const tiles = [...box.children];
+      const mark = i => tiles.forEach((t, k) => t.classList.toggle('focused', k === i));
+      // חוזרים לאותו משחק שהיה בפוקוס לפני הרענון
+      const start = tiles[phoneFocus] || tiles[0];
+      box.scrollLeft += start.getBoundingClientRect().left + start.offsetWidth / 2 - box.getBoundingClientRect().left - box.clientWidth / 2;
+      mark(phoneFocus);
+      let timer = null;
+      box.onscroll = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          const mid = box.getBoundingClientRect().left + box.clientWidth / 2;
+          let best = 0, dist = Infinity;
+          tiles.forEach((t, k) => {
+            const r = t.getBoundingClientRect();
+            const d = Math.abs(r.left + r.width / 2 - mid);
+            if (d < dist) { dist = d; best = k; }
+          });
+          phoneFocus = best;
+          mark(best);
+          if (best !== sentFocus) { sentFocus = best; socket.emit('vip:focus', { index: best }); SFX.fx.tap(); }
+        }, 90);
+      };
+      tiles.forEach((t, k) => t.onclick = e => {
+        if (e.target.closest('[data-pick]')) return;
+        if (k !== phoneFocus) t.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      });
+      app.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
+        const id = b.dataset.pick;
+        if (id === 'random') return send('vip:start', { gameId: 'random' });
+        const g = state.games.find(x => x.id === id);
+        pick = { gameId: id, rounds: g.rounds.def };
+        errorMsg = '';
+        render();
+      });
+      app.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+        const g = state.games.find(x => x.id === pick.gameId);
+        pick.rounds = Math.min(g.rounds.max, Math.max(g.rounds.min, pick.rounds + Number(b.dataset.step)));
+        SFX.fx.tap();
+        render();
+      });
+      const go = app.querySelector('[data-go]');
+      if (go) go.onclick = () => send('vip:start', { gameId: pick.gameId, rounds: pick.rounds });
+      const cancel = app.querySelector('[data-cancel]');
+      if (cancel) cancel.onclick = () => { pick = null; errorMsg = ''; render(); };
+    }
+
+    // ---------- ספירה לאחור בטלפון ----------
+    let cdShown = null;
+    function cdTick() {
+      const s = state;
+      if (!s || s.phase !== 'countdown') { cdShown = null; return; }
+      pick = null;
+      const c = s.countdown, tile = document.getElementById('cdTile'), num = document.getElementById('cdNum');
+      if (!tile || !num) return;
+      const elapsed = c.totalMs - (s.remainingMs - (Date.now() - receivedAt));
+      const g = s.games.find(x => x.id === c.gameId);
+      if (c.random && elapsed < c.spinMs) {
+        const k = Math.floor(elapsed / 90) % s.games.length;
+        tile.innerHTML = `<div class="cd-em">${s.games[k].emoji}</div>`;
+        return;
+      }
+      if (!tile.dataset.done) {
+        tile.dataset.done = 1;
+        tile.innerHTML = `<div class="bounce"><div class="cd-em">${g.emoji}</div><div class="big">${esc(g.name)}</div></div>`;
+      }
+      const t = elapsed - c.spinMs;
+      const n = t < 600 ? '' : Math.max(0, 3 - Math.floor((t - 600) / 1000));
+      const label = n === '' ? '' : n === 0 ? 'יאללה!' : String(n);
+      if (label !== cdShown) {
+        cdShown = label;
+        num.innerHTML = label ? `<span class="cd-pop">${label}</span>` : '';
+        if (label && navigator.vibrate) navigator.vibrate(40);
+      }
+    }
+    setInterval(cdTick, 60);
 
     function tick() {
       const el = document.querySelector('[data-timer]');

@@ -2,7 +2,6 @@
 const { shuffle } = require('../lib/util');
 const LOCATIONS = require('../data/spy.json');
 
-const ROUNDS = 3;
 const DISCUSS_MS = 240_000;
 const VOTE_MS = 40_000;
 const SPYGUESS_MS = 30_000;
@@ -15,7 +14,7 @@ const P_SPY_LAST = 400;     // למרגל שנתפס אבל ניחש את המק
 function nextRound(room, api) {
   const g = room.g;
   g.round++;
-  if (g.round > ROUNDS) {
+  if (g.round > g.total) {
     api.clearTimer();
     g.phase = 'end';
     return api.broadcast();
@@ -52,6 +51,8 @@ function everyoneButSpy(api, g, n) {
 function toVoting(room, api) {
   const g = room.g;
   g.phase = 'voting';
+  g.phaseAt = Date.now();
+  g.voteAt = new Map();
   api.timer(VOTE_MS, () => resolveVote(room, api));
   api.broadcast();
 }
@@ -66,7 +67,10 @@ function resolveVote(room, api) {
   g.accused = top.map(api.name).filter(Boolean);
 
   if (top.length === 1 && top[0] === g.spy) {
-    everyoneButSpy(api, g, P_CATCH);
+    // מי שהצביע על המרגל מקבל נקודות – כמה שיותר מהר, יותר נקודות
+    for (const [voter, target] of g.votes) {
+      if (target === g.spy) gain(api, g, voter, api.speed(P_CATCH * 2, g.phaseAt, VOTE_MS, g.voteAt.get(voter)));
+    }
     g.phase = 'spyguess';
     api.timer(SPYGUESS_MS, () => reveal(room, api, 'caught'));
     return api.broadcast();
@@ -86,7 +90,7 @@ function reveal(room, api, outcome, spyGuess = null) {
   };
   g.phase = 'reveal';
   api.timer(REVEAL_MS, () => {
-    if (g.round < ROUNDS) {
+    if (g.round < g.total) {
       g.phase = 'scores';
       api.timer(SCORES_MS, () => nextRound(room, api));
       api.broadcast();
@@ -112,9 +116,10 @@ module.exports = {
   emoji: '🕵️',
   desc: 'כולם יודעים איפה הם, חוץ מהמרגל. מי לא יודע על מה מדברים?',
   minPlayers: 3,
+  rounds: { min: 1, max: 6, def: 3, label: 'סיבובים' },
 
-  start(room, api) {
-    room.g = { phase: null, round: 0, deck: shuffle(LOCATIONS), pastSpies: [], ready: new Set(), votes: new Map(), gains: new Map() };
+  start(room, api, opts) {
+    room.g = { phase: null, round: 0, total: opts.rounds, deck: shuffle(LOCATIONS), pastSpies: [], ready: new Set(), votes: new Map(), gains: new Map() };
     nextRound(room, api);
   },
 
@@ -133,6 +138,7 @@ module.exports = {
       if (payload.target === player.id) return { ok: false, error: 'אי אפשר להצביע לעצמך' };
       if (!room.players.has(payload.target)) return { ok: false };
       g.votes.set(player.id, payload.target);
+      g.voteAt.set(player.id, Date.now());
       api.broadcast();
       check(room, api);
       return { ok: true };
@@ -158,7 +164,7 @@ module.exports = {
   view(room, player) {
     const g = room.g;
     const v = {
-      phase: g.phase, round: g.round, totalRounds: ROUNDS, multiplier: 1,
+      phase: g.phase, round: g.round, totalRounds: g.total, multiplier: 1,
       locations: [...LOCATIONS].sort((a, b) => a.localeCompare(b, 'he')),
       firstAsker: api_name(room, g.firstAsker),
       spyName: g.phase === 'spyguess' ? api_name(room, g.spy) : undefined,

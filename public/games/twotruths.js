@@ -2,7 +2,7 @@
 GAMES_UI.twotruths = {
   host(g, c) {
     if (g.phase === 'writing') {
-      return `<div class="question pop">🤞 כתבו 3 דברים על עצמכם</div>
+      return `${g.cycles > 1 ? `<div class="round-tag">סבב ${g.cycle} מתוך ${g.cycles}</div>` : ''}<div class="question pop">🤞 כתבו 3 דברים על עצמכם</div>
         <div class="muted hint">שניים אמיתיים ואחד שקר. ככה שיהיה קשה לנחש!</div>
         ${c.timer()}${c.chips(g.done)}`;
     }
@@ -25,7 +25,7 @@ GAMES_UI.twotruths = {
 
   player(g, c) {
     if (g.phase === 'writing') {
-      const key = ['w', g.submitted, c.errorMsg].join('|');
+      const key = ['w', g.cycle, g.submitted, c.errorMsg].join('|');
       if (g.submitted) {
         return { key, html: `<div class="center"><div class="emoji">🤫</div><div class="big">נשלח!</div><div class="muted">מחכים לשאר…</div>${c.timer}</div>` };
       }

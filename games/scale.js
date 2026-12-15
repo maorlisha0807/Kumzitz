@@ -5,7 +5,6 @@ const PAIRS = require('../data/scale.json');
 const CLUE_MS = 50_000;
 const GUESS_MS = 30_000;
 const REVEAL_MS = 9_000;
-const MAX_ROUNDS = 8;
 
 const mult = g => (g.round === g.total ? 2 : 1);
 function points(dist) {
@@ -48,7 +47,9 @@ function toReveal(room, api) {
   const list = [];
   let sum = 0;
   for (const [pid, value] of g.guesses) {
-    const pts = points(Math.abs(value - g.target)) * m;
+    const acc = points(Math.abs(value - g.target)) * m;
+    // דיוק קובע את הבסיס, מהירות קובעת כמה ממנו מקבלים
+    const pts = acc ? api.speed(acc, g.phaseAt, GUESS_MS, g.guessAt.get(pid)) : 0;
     sum += pts;
     api.addScore(pid, pts);
     list.push({ id: pid, name: api.name(pid), value, pts });
@@ -77,9 +78,11 @@ module.exports = {
   desc: 'רמז אחד, סקאלה אחת. כמה קרוב תצליחו לפגוע?',
   minPlayers: 2,
 
-  start(room, api) {
+  rounds: { min: 3, max: 12, def: 6, label: 'סיבובים' },
+
+  start(room, api, opts) {
     const order = shuffle(api.active().map(p => p.id));
-    const total = Math.min(MAX_ROUNDS, order.length >= 4 ? order.length : order.length * 2);
+    const total = opts.rounds;
     room.g = { phase: null, round: 0, total, order, deck: shuffle(PAIRS), guesses: new Map() };
     nextRound(room, api);
   },
@@ -92,6 +95,8 @@ module.exports = {
       if (!text) return { ok: false, error: 'כתבו רמז 🙂' };
       g.clue = text;
       g.phase = 'guessing';
+      g.phaseAt = Date.now();
+      g.guessAt = new Map();
       api.timer(GUESS_MS, () => toReveal(room, api));
       api.broadcast();
       return { ok: true };
@@ -102,6 +107,7 @@ module.exports = {
       const value = Math.round(Number(payload.value));
       if (!(value >= 0 && value <= 100)) return { ok: false };
       g.guesses.set(player.id, value);
+      g.guessAt.set(player.id, Date.now());
       api.broadcast();
       check(room, api);
       return { ok: true };

@@ -2,18 +2,17 @@
 const { shuffle } = require('../lib/util');
 const PROMPTS = require('../data/mostlikely.json');
 
-const ROUNDS = 8;
 const VOTE_MS = 20_000;
 const RESULT_MS = 8_000;
 const SCORES_MS = 6_000;
 const POINTS_MAJORITY = 300;
 
-const mult = g => (g.round === ROUNDS ? 2 : 1);
+const mult = g => (g.round === g.total ? 2 : 1);
 
 function nextRound(room, api) {
   const g = room.g;
   g.round++;
-  if (g.round > ROUNDS) {
+  if (g.round > g.total) {
     api.clearTimer();
     g.phase = 'end';
     return api.broadcast();
@@ -21,8 +20,10 @@ function nextRound(room, api) {
   if (!g.deck.length) g.deck = shuffle(PROMPTS);
   g.prompt = g.deck.pop();
   g.votes = new Map();
+  g.voteAt = new Map();
   g.result = null;
   g.phase = 'voting';
+  g.phaseAt = Date.now();
   api.timer(VOTE_MS, () => toResult(room, api));
   api.broadcast();
 }
@@ -37,7 +38,7 @@ function toResult(room, api) {
   const gains = new Map();
   for (const [voter, target] of g.votes) {
     if (winners.includes(target)) {
-      const pts = POINTS_MAJORITY * mult(g);
+      const pts = api.speed(POINTS_MAJORITY * mult(g), g.phaseAt, VOTE_MS, g.voteAt.get(voter));
       gains.set(voter, pts);
       api.addScore(voter, pts);
     }
@@ -55,7 +56,7 @@ function toResult(room, api) {
   g.gains = gains;
   g.phase = 'result';
   api.timer(RESULT_MS, () => {
-    if (g.round % 4 === 0 && g.round < ROUNDS) {
+    if (g.round % 4 === 0 && g.round < g.total) {
       g.phase = 'scores';
       api.timer(SCORES_MS, () => nextRound(room, api));
       api.broadcast();
@@ -76,9 +77,10 @@ module.exports = {
   emoji: '👉',
   desc: 'מצביעים מי מהחבר׳ה הכי סביר ש... ומרוויחים כשמנחשים את הרוב',
   minPlayers: 3,
+  rounds: { min: 4, max: 15, def: 8, label: 'שאלות' },
 
-  start(room, api) {
-    room.g = { phase: null, round: 0, deck: shuffle(PROMPTS), votes: new Map(), gains: new Map(), result: null };
+  start(room, api, opts) {
+    room.g = { phase: null, round: 0, total: opts.rounds, voteAt: new Map(), deck: shuffle(PROMPTS), votes: new Map(), gains: new Map(), result: null };
     nextRound(room, api);
   },
 
@@ -90,6 +92,7 @@ module.exports = {
     if (!target) return { ok: false };
     if (target.id === player.id) return { ok: false, error: 'אי אפשר להצביע לעצמך 😄' };
     g.votes.set(player.id, target.id);
+    g.voteAt.set(player.id, Date.now());
     api.broadcast();
     check(room, api);
     return { ok: true };
@@ -97,7 +100,7 @@ module.exports = {
 
   view(room, player) {
     const g = room.g;
-    const v = { phase: g.phase, round: g.round, totalRounds: ROUNDS, multiplier: mult(g), done: [] };
+    const v = { phase: g.phase, round: g.round, totalRounds: g.total, multiplier: mult(g), done: [] };
     if (['voting', 'result'].includes(g.phase)) v.prompt = g.prompt;
     if (g.phase === 'voting') {
       v.done = [...g.votes.keys()];

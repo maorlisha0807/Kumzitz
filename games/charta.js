@@ -2,7 +2,6 @@
 const { shuffle, normalize } = require('../lib/util');
 const QUESTIONS = require('../data/charta.json');
 
-const ROUNDS = Number(process.env.ROUNDS) || 5;
 const WRITE_MS = 60_000;
 const CHOOSE_MS = 30_000;
 const REVEAL_MS = 15_000;
@@ -12,7 +11,7 @@ const POINTS_TRUTH = 1000;
 const POINTS_FOOL = 500;
 const MAX_LIE_LEN = 40;
 
-const mult = g => (g.round === ROUNDS ? 2 : 1); // סיבוב אחרון – ניקוד כפול
+const mult = g => (g.round === g.total ? 2 : 1); // סיבוב אחרון – ניקוד כפול
 
 function isTruth(q, text) {
   const n = normalize(text);
@@ -22,7 +21,7 @@ function isTruth(q, text) {
 function nextRound(room, api) {
   const g = room.g;
   g.round++;
-  if (g.round > ROUNDS || !g.deck.length) {
+  if (g.round > g.total || !g.deck.length) {
     api.clearTimer();
     g.phase = 'end';
     return api.broadcast();
@@ -30,6 +29,7 @@ function nextRound(room, api) {
   g.question = g.deck.pop();
   g.lies = new Map();
   g.choices = new Map();
+  g.choiceAt = new Map();
   g.options = [];
   g.gains = new Map();
   g.phase = 'writing';
@@ -52,6 +52,7 @@ function toChoosing(room, api) {
   }
   g.options = shuffle(opts).map((o, i) => ({ ...o, id: 'o' + i }));
   g.phase = 'choosing';
+  g.chooseAt = Date.now();
   api.timer(CHOOSE_MS, () => toReveal(room, api));
   api.broadcast();
 }
@@ -64,14 +65,20 @@ function toReveal(room, api) {
 
   const data = g.options.map(o => ({
     text: o.text, isTruth: o.isTruth, isHouse: o.isHouse,
-    authors: o.authors.map(api.name).filter(Boolean), choosers: [], points: 0,
+    authors: o.authors.map(api.name).filter(Boolean), choosers: [], pts: [], points: 0,
   }));
   for (const [pid, oid] of g.choices) {
     const idx = g.options.findIndex(o => o.id === oid);
     if (idx < 0) continue;
     const o = g.options[idx];
     data[idx].choosers.push(api.name(pid));
-    if (o.isTruth) { add(pid, POINTS_TRUTH * m); data[idx].points = POINTS_TRUTH * m; }
+    if (o.isTruth) {
+      // מי שמזהה את האמת מהר יותר – מקבל יותר
+      const pts = api.speed(POINTS_TRUTH * m, g.chooseAt, CHOOSE_MS, g.choiceAt.get(pid));
+      add(pid, pts);
+      data[idx].pts.push(pts);
+      data[idx].points = Math.max(data[idx].points, pts);
+    }
     else { for (const a of o.authors) add(a, POINTS_FOOL * m); data[idx].points += POINTS_FOOL * m; }
   }
   for (const [pid, n] of gains) api.addScore(pid, n);
@@ -101,9 +108,10 @@ module.exports = {
   emoji: '🤥',
   desc: 'ממציאים תשובות מזויפות ומנסים לנחש מה האמת',
   minPlayers: 2,
+  rounds: { min: 3, max: 10, def: 5, label: 'סיבובים' },
 
-  start(room, api) {
-    room.g = { phase: null, round: 0, deck: shuffle(QUESTIONS), lies: new Map(), choices: new Map(), options: [], gains: new Map() };
+  start(room, api, opts) {
+    room.g = { phase: null, round: 0, total: opts.rounds, choiceAt: new Map(), deck: shuffle(QUESTIONS), lies: new Map(), choices: new Map(), options: [], gains: new Map() };
     nextRound(room, api);
   },
 
@@ -130,6 +138,7 @@ module.exports = {
       if (!opt) return { ok: false };
       if (opt.authors.includes(player.id)) return { ok: false, error: 'אי אפשר לבחור בשקר של עצמך' };
       g.choices.set(player.id, opt.id);
+      g.choiceAt.set(player.id, Date.now());
       api.broadcast();
       check(room, api);
       return { ok: true };
@@ -139,7 +148,7 @@ module.exports = {
 
   view(room, player) {
     const g = room.g;
-    const v = { phase: g.phase, round: g.round, totalRounds: ROUNDS, multiplier: mult(g), done: [] };
+    const v = { phase: g.phase, round: g.round, totalRounds: g.total, multiplier: mult(g), done: [] };
     if (g.phase === 'writing') v.done = [...g.lies.keys()];
     if (g.phase === 'choosing') v.done = [...g.choices.keys()];
     if (['writing', 'choosing', 'reveal'].includes(g.phase)) v.question = g.question.text;

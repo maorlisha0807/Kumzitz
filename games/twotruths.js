@@ -8,6 +8,18 @@ const P_GUESS = 300;   // ניחשת את השקר
 const P_FOOL = 200;    // על כל מי שלא זיהה את השקר שלך
 const MAX_LEN = 80;
 
+function startWriting(room, api) {
+  const g = room.g;
+  g.cycle++;
+  g.entries = new Map();
+  g.queue = [];
+  g.idx = -1;
+  g.cur = null;
+  g.phase = 'writing';
+  api.timer(WRITE_MS, () => toGuessing(room, api));
+  api.broadcast();
+}
+
 function toGuessing(room, api) {
   const g = room.g;
   g.queue = shuffle([...g.entries.keys()].filter(id => room.players.has(id)));
@@ -19,6 +31,7 @@ function nextGuess(room, api) {
   const g = room.g;
   g.idx++;
   if (g.idx >= g.queue.length) {
+    if (g.cycle < g.total) return startWriting(room, api); // עוד סבב
     api.clearTimer();
     g.phase = 'end';
     return api.broadcast();
@@ -28,8 +41,10 @@ function nextGuess(room, api) {
   const order = shuffle([0, 1, 2]); // מערבבים כדי שהשקר לא יהיה תמיד באותו מקום
   g.cur = { author, items: order.map(i => e.items[i]), lieIdx: order.indexOf(e.lie) };
   g.guesses = new Map();
+  g.guessAt = new Map();
   g.gains = new Map();
   g.phase = 'guessing';
+  g.phaseAt = Date.now();
   api.timer(GUESS_MS, () => toReveal(room, api));
   api.broadcast();
 }
@@ -40,8 +55,9 @@ function toReveal(room, api) {
   for (const [pid, choice] of g.guesses) {
     pickers[choice].push(api.name(pid));
     if (choice === g.cur.lieIdx) {
-      api.addScore(pid, P_GUESS);
-      g.gains.set(pid, P_GUESS);
+      const pts = api.speed(P_GUESS, g.phaseAt, GUESS_MS, g.guessAt.get(pid));
+      api.addScore(pid, pts);
+      g.gains.set(pid, pts);
     } else {
       api.addScore(g.cur.author, P_FOOL);
       g.gains.set(g.cur.author, (g.gains.get(g.cur.author) || 0) + P_FOOL);
@@ -71,10 +87,11 @@ module.exports = {
   desc: 'כל אחד כותב 3 דברים על עצמו, אחד מהם שקר. תגלו איזה',
   minPlayers: 3,
 
-  start(room, api) {
-    room.g = { phase: 'writing', entries: new Map(), queue: [], idx: -1, guesses: new Map(), gains: new Map() };
-    api.timer(WRITE_MS, () => toGuessing(room, api));
-    api.broadcast();
+  rounds: { min: 1, max: 3, def: 1, label: 'סבבים (בכל סבב כל אחד כותב 3 משפטים חדשים)' },
+
+  start(room, api, opts) {
+    room.g = { phase: null, cycle: 0, total: opts.rounds, entries: new Map(), queue: [], idx: -1, guesses: new Map(), guessAt: new Map(), gains: new Map() };
+    startWriting(room, api);
   },
 
   action(room, api, player, type, payload) {
@@ -98,6 +115,7 @@ module.exports = {
       const c = Number(payload.choice);
       if (![0, 1, 2].includes(c)) return { ok: false };
       g.guesses.set(player.id, c);
+      g.guessAt.set(player.id, Date.now());
       api.broadcast();
       check(room, api);
       return { ok: true };
@@ -107,7 +125,7 @@ module.exports = {
 
   view(room, player) {
     const g = room.g;
-    const v = { phase: g.phase, round: g.idx + 1, totalRounds: g.queue.length, multiplier: 1, done: [] };
+    const v = { phase: g.phase, round: g.idx + 1, totalRounds: g.queue.length, cycle: g.cycle, cycles: g.total, multiplier: 1, done: [] };
     if (g.phase === 'writing') v.done = [...g.entries.keys()];
     if (['guessing', 'reveal'].includes(g.phase)) {
       v.authorName = room.players.get(g.cur.author)?.name;

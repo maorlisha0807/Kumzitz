@@ -2,7 +2,6 @@
 const { shuffle } = require('../lib/util');
 const PROMPTS = require('../data/punch.json');
 
-const ROUNDS = 2;
 const WRITE_MS = 120_000; // שתי דקות לענות
 const VOTE_MS = 20_000;
 const RESULT_MS = 7_000;
@@ -11,7 +10,7 @@ const POINTS_PER_VOTE = 100;
 const PUNCH_BONUS = 250; // כל המצביעים בחרו באותה תשובה
 const MAX_LEN = 60;
 
-const mult = g => (g.round === ROUNDS ? 2 : 1);
+const mult = g => (g.round === g.total ? 2 : 1);
 
 function drawPrompt(g) {
   if (!g.deck.length) g.deck = shuffle(PROMPTS);
@@ -21,7 +20,7 @@ function drawPrompt(g) {
 function nextRound(room, api) {
   const g = room.g;
   g.round++;
-  if (g.round > ROUNDS) {
+  if (g.round > g.total) {
     api.clearTimer();
     g.phase = 'end';
     return api.broadcast();
@@ -104,9 +103,10 @@ module.exports = {
   emoji: '🎤',
   desc: 'עונים על שאלות מצחיקות, והקהל מצביע מי יותר מצחיק',
   minPlayers: 3,
+  rounds: { min: 1, max: 4, def: 2, label: 'סיבובים' },
 
-  start(room, api) {
-    room.g = { phase: null, round: 0, deck: shuffle(PROMPTS), matchups: [], m: -1, result: null };
+  start(room, api, opts) {
+    room.g = { phase: null, round: 0, total: opts.rounds, deck: shuffle(PROMPTS), matchups: [], m: -1, result: null };
     nextRound(room, api);
   },
 
@@ -141,7 +141,7 @@ module.exports = {
 
   view(room, player) {
     const g = room.g;
-    const v = { phase: g.phase, round: g.round, totalRounds: ROUNDS, multiplier: mult(g), done: [] };
+    const v = { phase: g.phase, round: g.round, totalRounds: g.total, multiplier: mult(g), done: [] };
     if (g.phase === 'writing') {
       v.done = [...room.players.keys()].filter(id => !todo(g, id).length);
       if (player) v.myTodo = todo(g, player.id).map(({ mu, mi }) => ({ mi, prompt: mu.prompt }));
