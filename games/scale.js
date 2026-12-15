@@ -3,6 +3,7 @@ const { shuffle } = require('../lib/util');
 const PAIRS = require('../data/scale.json');
 const SPICY = require('../data/scale_spicy.json'); // מצב 🌶️ 18+
 
+const CUSTOM_MS = 60_000; // סיבוב 'הסקאלה שלכם': זמן להמציא שני קצוות
 const CLUE_MS = 50_000;
 const GUESS_MS = 30_000;
 const REVEAL_MS = 9_000;
@@ -32,11 +33,24 @@ function nextRound(room, api) {
   if (!giver) { g.phase = 'end'; return api.broadcast(); }
   if (!g.deck.length) g.deck = shuffle(g.src);
   g.giver = giver;
-  g.pair = g.deck.pop();
   g.target = 5 + Math.floor(Math.random() * 91);
   g.clue = null;
   g.guesses = new Map();
   g.result = null;
+  // הסיבוב האחרון: הרומז ממציא סקאלה משלו
+  g.custom = g.round === g.total;
+  if (g.custom) {
+    g.pair = null;
+    g.phase = 'custom';
+    api.timer(CUSTOM_MS, () => { g.pair = g.deck.pop(); g.custom = false; startClue(room, api); }); // לא הספיק – סקאלה רגילה
+    return api.broadcast();
+  }
+  g.pair = g.deck.pop();
+  startClue(room, api);
+}
+
+function startClue(room, api) {
+  const g = room.g;
   g.phase = 'clue';
   api.timer(CLUE_MS, () => nextRound(room, api)); // בלי רמז – ממשיכים הלאה
   api.broadcast();
@@ -65,7 +79,7 @@ function toReveal(room, api) {
 
 function check(room, api) {
   const g = room.g;
-  if (['clue', 'guessing'].includes(g.phase) && !api.player(g.giver)?.connected) return nextRound(room, api);
+  if (['custom', 'clue', 'guessing'].includes(g.phase) && !api.player(g.giver)?.connected) return nextRound(room, api);
   if (g.phase === 'guessing') {
     const guessers = api.active().filter(p => p.id !== g.giver);
     if (guessers.length && guessers.every(p => g.guesses.has(p.id))) toReveal(room, api);
@@ -92,6 +106,15 @@ module.exports = {
 
   action(room, api, player, type, payload) {
     const g = room.g;
+    if (type === 'pair') {
+      if (g.phase !== 'custom' || player.id !== g.giver) return { ok: false };
+      const a = String(payload.a || '').trim().slice(0, 24), b = String(payload.b || '').trim().slice(0, 24);
+      if (!a || !b) return { ok: false, error: 'צריך למלא את שני הקצוות' };
+      if (a === b) return { ok: false, error: 'שני הקצוות צריכים להיות שונים 😄' };
+      g.pair = { a, b };
+      startClue(room, api);
+      return { ok: true };
+    }
     if (type === 'clue') {
       if (g.phase !== 'clue' || player.id !== g.giver) return { ok: false };
       const text = String(payload.text || '').trim().slice(0, 40);
@@ -123,7 +146,7 @@ module.exports = {
     const v = {
       phase: g.phase, round: g.round, totalRounds: g.total, multiplier: mult(g),
       pair: g.pair, giverId: g.giver, giverName: room.players.get(g.giver)?.name,
-      clue: g.clue, done: g.phase === 'guessing' ? [...g.guesses.keys()] : [],
+      clue: g.clue, custom: !!g.custom, done: g.phase === 'guessing' ? [...g.guesses.keys()] : [],
     };
     if (g.phase === 'reveal') v.result = g.result;
     if (player) {

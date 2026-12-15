@@ -1,6 +1,7 @@
 // חארטה – כולם ממציאים תשובה מזויפת למשפט אמיתי, ואז מנסים לנחש מה האמת
 const { shuffle, normalize } = require('../lib/util');
 const QUESTIONS = require('../data/charta.json');
+const SPICY = require('../data/charta_spicy.json'); // מצב 🌶️ 18+
 
 const WRITE_MS = 60_000;
 const CHOOSE_MS = 30_000;
@@ -109,9 +110,10 @@ module.exports = {
   desc: 'ממציאים תשובות מזויפות ומנסים לנחש מה האמת',
   minPlayers: 2,
   rounds: { min: 3, max: 10, def: 5, label: 'סיבובים' },
+  spicy: true,
 
   start(room, api, opts) {
-    room.g = { phase: null, round: 0, total: opts.rounds, choiceAt: new Map(), deck: shuffle(QUESTIONS), lies: new Map(), choices: new Map(), options: [], gains: new Map() };
+    room.g = { phase: null, round: 0, total: opts.rounds, choiceAt: new Map(), deck: shuffle(opts.spicy ? SPICY : QUESTIONS), lies: new Map(), choices: new Map(), options: [], gains: new Map() };
     nextRound(room, api);
   },
 
