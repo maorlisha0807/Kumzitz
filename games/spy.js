@@ -116,6 +116,7 @@ module.exports = {
   emoji: '🕵️',
   desc: 'כולם יודעים איפה הם, חוץ מהמרגל. מי לא יודע על מה מדברים?',
   minPlayers: 3,
+  premium: true, // משחק בתשלום (קרדיט אחד)
   rounds: { min: 1, max: 6, def: 3, label: 'סיבובים' },
 
   start(room, api, opts) {

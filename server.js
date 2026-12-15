@@ -6,6 +6,7 @@ const express = require('express');
 const http = require('http');
 const path = require('path');
 const os = require('os');
+const fs = require('fs');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { Server } = require('socket.io');
@@ -16,6 +17,26 @@ const PORT = Number(process.env.PORT) || 3000;
 const SCALE = Number(process.env.TIME_SCALE) || 1; // לבדיקות: 0.1 = כל הטיימרים מהירים פי 10
 const MAX_PLAYERS = 8;
 
+// ---------- קרדיטים (כבוי כברירת מחדל: PREMIUM=1 מפעיל) ----------
+const PREMIUM = process.env.PREMIUM === '1';
+const FREE_GAMES = (process.env.FREE_GAMES || 'charta,mostlikely,scale').split(',');
+// מחירים לתצוגה; התשלום עצמו כרגע במצב הדגמה – עד שמחברים ספק תשלומים
+const PACKS = [
+  { id: 'p15', credits: 15, price: '₪5' },
+  { id: 'p40', credits: 40, price: '₪10', tag: 'הכי משתלם' },
+];
+const WALLETS_FILE = path.join(__dirname, 'data', 'wallets.json');
+const wallets = new Map(Object.entries((() => { try { return JSON.parse(fs.readFileSync(WALLETS_FILE, 'utf8')); } catch { return {}; } })()));
+let saveTimer = null;
+function saveWallets() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { fs.writeFileSync(WALLETS_FILE, JSON.stringify(Object.fromEntries(wallets))); } catch {}
+  }, 500);
+}
+const creditsOf = id => (id && wallets.get(id)) || 0;
+const isPremium = gameId => PREMIUM && !FREE_GAMES.includes(gameId);
+
 // ---------- המשחקים ----------
 // כל משחק הוא מודול בתיקייה games/ עם: id, name, emoji, desc, minPlayers, start, action, view, playerLeft
 const GAMES = Object.fromEntries(
@@ -23,6 +44,7 @@ const GAMES = Object.fromEntries(
 );
 const GAME_LIST = Object.values(GAMES).map(g => ({
   id: g.id, name: g.name, emoji: g.emoji, desc: g.desc, minPlayers: g.minPlayers, rounds: g.rounds,
+  premium: isPremium(g.id),
 }));
 const COUNTDOWN_MS = 3_600;        // הקפצה + 3, 2, 1
 const RANDOM_SPIN_MS = 1_600;      // "מכונת מזל" לפני משחק אקראי
@@ -123,13 +145,14 @@ function view(room, player) {
     rounds: room.rounds,
     games: GAME_LIST,
     focus: room.focus || 0,
+    premium: PREMIUM ? { enabled: true, packs: PACKS } : null,
     countdown: room.countdown || null,
     vipId: room.vipId,
     remainingMs: room.deadline ? Math.max(0, room.deadline - Date.now()) : null,
     players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, score: p.score, connected: p.connected })),
   };
   if (room.phase === 'playing' && room.g) v.g = GAMES[room.gameId].view(room, player || null);
-  if (player) v.me = { id: player.id, name: player.name, score: player.score, isVip: room.vipId === player.id };
+  if (player) v.me = { id: player.id, name: player.name, score: player.score, isVip: room.vipId === player.id, credits: PREMIUM ? creditsOf(player.walletId) : null };
   return v;
 }
 
@@ -207,7 +230,8 @@ io.on('connection', socket => {
     broadcast(room);
   });
 
-  socket.on('player:join', ({ code, name, playerId } = {}, ack) => {
+  socket.on('player:join', ({ code, name, playerId, walletId } = {}, ack) => {
+    const wid = typeof walletId === 'string' && /^[\w-]{8,64}$/.test(walletId) ? walletId : null;
     const room = rooms.get(String(code || '').trim());
     if (!room) return reply(ack, { ok: false, error: 'לא מצאנו חדר עם הקוד הזה' });
 
@@ -216,6 +240,7 @@ io.on('connection', socket => {
       const p = room.players.get(playerId);
       p.socketId = socket.id;
       p.connected = true;
+      if (wid) p.walletId = wid;
       if (!room.vipId) room.vipId = p.id;
       socket.data = { role: 'player', code: room.code, playerId };
       reply(ack, { ok: true, playerId, code: room.code });
@@ -232,7 +257,7 @@ io.on('connection', socket => {
     }
 
     const id = crypto.randomUUID();
-    room.players.set(id, { id, name: clean, score: 0, socketId: socket.id, connected: true });
+    room.players.set(id, { id, name: clean, score: 0, socketId: socket.id, connected: true, walletId: wid });
     if (!room.vipId) room.vipId = id;
     socket.data = { role: 'player', code: room.code, playerId: id };
     reply(ack, { ok: true, playerId: id, code: room.code });
@@ -258,8 +283,10 @@ io.on('connection', socket => {
     if (busy) return reply(ack, { ok: false, error: 'יש משחק באמצע' });
     const count = connectedPlayers(room).length;
     const random = gameId === 'random';
+    const canPay = id => !isPremium(id) || creditsOf(player.walletId) >= 1;
     if (random) {
-      const options = Object.values(GAMES).filter(g => count >= g.minPlayers);
+      // באקראי – רק משחקים שאפשר לשחק עכשיו (חינמיים, או שיש קרדיט)
+      const options = Object.values(GAMES).filter(g => count >= g.minPlayers && canPay(g.id));
       if (!options.length) return reply(ack, { ok: false, error: 'צריך עוד שחקנים' });
       gameId = options[Math.floor(Math.random() * options.length)].id;
     }
@@ -268,8 +295,27 @@ io.on('connection', socket => {
     if (count < game.minPlayers) {
       return reply(ack, { ok: false, error: `ב${game.name} צריך לפחות ${game.minPlayers} שחקנים` });
     }
+    if (!canPay(gameId)) {
+      return reply(ack, { ok: false, needCredits: true, error: `${game.name} הוא משחק פרימיום. צריך קרדיט אחד כדי לשחק 💎` });
+    }
+    if (isPremium(gameId)) {
+      wallets.set(player.walletId, creditsOf(player.walletId) - 1);
+      saveWallets();
+    }
     reply(ack, { ok: true });
     countdown(room, gameId, clampRounds(game, random ? undefined : rounds), random);
+  });
+
+  // רכישת קרדיטים – כרגע מצב הדגמה (בלי חיוב אמיתי)
+  socket.on('wallet:buy', ({ packId } = {}, ack) => {
+    const { room, player } = ctx();
+    if (!PREMIUM || !room || !player || !player.walletId) return reply(ack, { ok: false });
+    const pack = PACKS.find(p => p.id === packId);
+    if (!pack) return reply(ack, { ok: false });
+    wallets.set(player.walletId, creditsOf(player.walletId) + pack.credits);
+    saveWallets();
+    reply(ack, { ok: true, added: pack.credits });
+    broadcast(room);
   });
 
   // ה-VIP מאפס את המשחק (מהטלפון) וכולם חוזרים למסך הבית

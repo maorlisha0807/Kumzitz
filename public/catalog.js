@@ -18,7 +18,10 @@ window.tileList = games => [...games, { ...RANDOM_TILE, minPlayers: Math.min(...
 window.tileHtml = (g, count, esc, cls = '', extra = '') => {
   const [c1, c2] = CATALOG[g.id] || CATALOG.random;
   const locked = count < g.minPlayers;
-  return `<div class="nf-tile ${cls} ${locked ? 'locked' : ''}" style="--c1:${c1};--c2:${c2}">
+  // תג פרימיום/חינם – רק כשמערכת הקרדיטים פעילה
+  const badge = !window.PREMIUM_ON || g.id === 'random' ? ''
+    : g.premium ? '<div class="nf-badge prem">💎 פרימיום</div>' : '<div class="nf-badge free">חינם</div>';
+  return `<div class="nf-tile ${cls} ${locked ? 'locked' : ''}" style="--c1:${c1};--c2:${c2}">${badge}
     <div class="nf-em">${g.emoji}</div>
     <div class="nf-body">
       <div class="nf-name">${esc(g.name)}</div>

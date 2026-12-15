@@ -83,6 +83,12 @@
     .cd-num { position: relative; z-index: 1; display: grid; place-items: center; }
     .cd-pop { display: inline-block; font-size: 5rem; font-weight: 800; text-shadow: 0 6px 0 rgba(0, 0, 0, .3); animation: numIn .55s cubic-bezier(.2, 1.5, .4, 1) both; }
     @keyframes numIn { 0% { transform: perspective(500px) rotateX(-90deg) scale(2.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+    .wallet { padding: 2px 10px; margin-inline-start: 6px; font-size: .9rem; background: #1b1035; color: var(--sun); box-shadow: 0 0 0 2px var(--sun); }
+    .pack { display: flex; justify-content: space-between; align-items: center; background: #fff; color: #1b1035; box-shadow: 0 5px 0 #9d8fc7; }
+    .pack span { font-weight: 600; }
+    .nf-badge { position: absolute; top: 12px; right: 12px; z-index: 3; font-size: .85rem; font-weight: 800; padding: 4px 12px; border-radius: 999px; }
+    .nf-badge.prem { background: #1b1035; color: var(--sun); box-shadow: 0 0 0 2px var(--sun); }
+    .nf-badge.free { background: #fff; color: #1b1035; }
     .home-btn { padding: 6px 12px; font-size: 1.2rem; background: var(--card); box-shadow: none; }
     .top { gap: 8px; }
     /* טיימר מעל השאלה */
@@ -97,6 +103,17 @@
 </head>
 <body>
   <div id="app"></div>
+  <div id="shopSheet" class="sheet" hidden>
+    <div class="sheet-card">
+      <div style="font-size:3rem">💎</div>
+      <div class="big">קרדיטים</div>
+      <div class="muted" id="shopMsg"></div>
+      <div class="muted">כל קרדיט = משחק פרימיום אחד לכל החדר. רק ה-VIP צריך לשלם.</div>
+      <div class="list" id="shopPacks"></div>
+      <div class="muted" style="font-size:.8rem">מצב הדגמה: לא מתבצע חיוב אמיתי</div>
+      <button id="shopClose" class="secondary">סגירה</button>
+    </div>
+  </div>
   <div id="homeSheet" class="sheet" hidden>
     <div class="sheet-card">
       <div style="font-size:3rem">🏠</div>
@@ -133,6 +150,22 @@
     let state = null, receivedAt = 0, joined = false, lastKey = '', errorMsg = '';
     let pick = null, phoneFocus = 0, sentFocus = 0; // בחירת משחק בטלפון של ה-VIP
     const homeSheet = document.getElementById('homeSheet');
+    // ---------- ארנק קרדיטים (מזהה קבוע לכל מכשיר) ----------
+    if (!store.get('walletId')) store.set('walletId', (crypto.randomUUID ? crypto.randomUUID() : 'w' + Date.now() + Math.random().toString(36).slice(2)).replace(/[^\w-]/g, ''));
+    const walletId = store.get('walletId');
+    const shopSheet = document.getElementById('shopSheet');
+    function openShop(msg = '') {
+      if (!state?.premium) return;
+      document.getElementById('shopMsg').textContent = msg || `יש לך ${state.me.credits} קרדיטים`;
+      document.getElementById('shopPacks').innerHTML = state.premium.packs.map(p =>
+        `<button class="pack" data-pack="${p.id}"><b>${p.credits} קרדיטים</b><span>${p.price}${p.tag ? ` · ${p.tag}` : ''}</span></button>`).join('');
+      document.querySelectorAll('[data-pack]').forEach(b => b.onclick = () => socket.emit('wallet:buy', { packId: b.dataset.pack }, res => {
+        if (res?.ok) { SFX.fx.coin(); document.getElementById('shopMsg').textContent = `נוספו ${res.added} קרדיטים 🎉`; setTimeout(() => { shopSheet.hidden = true; }, 900); }
+      }));
+      shopSheet.hidden = false;
+    }
+    document.getElementById('shopClose').onclick = () => { shopSheet.hidden = true; };
+    document.addEventListener('click', e => { if (e.target.closest('#walletBtn')) openShop(); });
     document.getElementById('homeNo').onclick = () => { homeSheet.hidden = true; };
     document.getElementById('homeYes').onclick = () => { homeSheet.hidden = true; send('vip:reset'); };
 
@@ -157,7 +190,7 @@
         const code = document.getElementById('code').value.trim();
         const nm = document.getElementById('name').value.trim();
         store.set('name', nm);
-        socket.emit('player:join', { code, name: nm }, res => {
+        socket.emit('player:join', { code, name: nm, walletId }, res => {
           if (!res.ok) return showJoin(res.error);
           store.set('code', res.code); store.set('playerId', res.playerId);
           joined = true;
@@ -169,7 +202,7 @@
       const code = store.get('code'), playerId = store.get('playerId');
       const urlCode = new URLSearchParams(location.search).get('code');
       if (code && playerId && (!urlCode || urlCode === code)) {
-        socket.emit('player:join', { code, playerId }, res => {
+        socket.emit('player:join', { code, playerId, walletId }, res => {
           if (res.ok) joined = true;
           else { store.del('playerId'); showJoin(); }
         });
@@ -177,6 +210,7 @@
     });
 
     socket.on('state', s => {
+      window.PREMIUM_ON = !!s.premium;
       state = s; receivedAt = Date.now();
       if (s.g) Board.sync(s.g, !!s.g.isDrawer);
       render();
@@ -188,6 +222,7 @@
 
     function send(event, payload) {
       socket.emit(event, payload, res => {
+        if (res && res.needCredits) { SFX.fx.buzz(); pick = null; errorMsg = ''; lastKey = ''; render(); openShop(res.error); return; }
         if (res && !res.ok && res.error) { SFX.fx.buzz(); errorMsg = res.error; lastKey = ''; render(); return; }
         if (res && res.ok && event === 'game:action' && payload.type !== 'draw') res.correct ? SFX.fx.correct() : SFX.fx.tap();
         if (errorMsg) { errorMsg = ''; lastKey = ''; render(); }
@@ -229,6 +264,7 @@
           const r = g.rounds;
           sheet = `<div class="sheet"><div class="sheet-card">
             <div style="font-size:3.4rem">${g.emoji}</div><div class="big">${esc(g.name)}</div>
+            ${g.premium ? `<div class="muted">💎 משחק פרימיום: עולה קרדיט אחד · יש לך ${s.me.credits}</div>` : ''}
             <div class="muted">${esc(r.label)}</div>
             <div class="stepper">
               <button class="secondary" data-step="-1" ${pick.rounds <= r.min ? 'disabled' : ''}>−</button>
@@ -270,7 +306,8 @@
       if (!state || !state.me) return;
       const s = state;
       const { key, html, mount } = shell(s);
-      const meHtml = `${esc(s.me.name)}${s.me.isVip ? ' 👑' : ''} · ${s.me.score.toLocaleString('he-IL')}`;
+      const meHtml = `${esc(s.me.name)}${s.me.isVip ? ' 👑' : ''} · ${s.me.score.toLocaleString('he-IL')}`
+        + (s.premium && s.me.isVip ? ` <button class="wallet" id="walletBtn">💎 ${s.me.credits}</button>` : '');
       // מרנדרים מחדש רק כשמשהו רלוונטי השתנה – כדי לא למחוק טקסט שהשחקן מקליד או ציור באמצע
       const fullKey = [s.phase, s.gameId, key].join('#');
       if (fullKey === lastKey) {

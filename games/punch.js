@@ -103,6 +103,7 @@ module.exports = {
   emoji: '🎤',
   desc: 'עונים על שאלות מצחיקות, והקהל מצביע מי יותר מצחיק',
   minPlayers: 3,
+  premium: true, // משחק בתשלום (קרדיט אחד)
   rounds: { min: 1, max: 4, def: 2, label: 'סיבובים' },
 
   start(room, api, opts) {

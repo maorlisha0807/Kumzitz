@@ -122,6 +122,10 @@
     .nf-desc { font-size: 2vh; color: #f3eaff; line-height: 1.3; }
     .nf-meta { font-size: 1.9vh; color: #fff; font-weight: 600; opacity: .9; }
 
+    .nf-badge { position: absolute; top: 1.6vh; right: 1.4vw; z-index: 3; font-size: 1.9vh; font-weight: 800; padding: .5vh 1vw; border-radius: 999px; }
+    .nf-badge.prem { background: #1b1035; color: var(--sun); box-shadow: 0 0 0 .3vh var(--sun); }
+    .nf-badge.free { background: #fff; color: #1b1035; }
+
     /* ספירה לאחור */
     .cd-bg { position: fixed; inset: 0; z-index: 0; background: linear-gradient(145deg, var(--c1), var(--c2)); overflow: hidden; }
     .cd-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, transparent 20%, rgba(10, 4, 25, .55) 80%); }
@@ -203,6 +207,7 @@
       else createRoom();
     });
     socket.on('state', s => {
+      window.PREMIUM_ON = !!s.premium;
       const prev = state;
       state = s; receivedAt = Date.now();
       if (s.g) Board.sync(s.g, false);

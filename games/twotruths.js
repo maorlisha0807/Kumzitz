@@ -86,6 +86,7 @@ module.exports = {
   emoji: '🤞',
   desc: 'כל אחד כותב 3 דברים על עצמו, אחד מהם שקר. תגלו איזה',
   minPlayers: 3,
+  premium: true, // משחק בתשלום (קרדיט אחד)
 
   rounds: { min: 1, max: 3, def: 1, label: 'סבבים (בכל סבב כל אחד כותב 3 משפטים חדשים)' },
 
