@@ -1,6 +1,7 @@
 // פאנץ' – כל שאלה מגיעה לשני שחקנים, שניהם עונים, וכל השאר מצביעים מי יותר מצחיק
 const { shuffle } = require('../lib/util');
 const PROMPTS = require('../data/punch.json');
+const SPICY = require('../data/punch_spicy.json'); // מצב 🌶️ 18+
 
 const WRITE_MS = 120_000; // שתי דקות לענות
 const VOTE_MS = 20_000;
@@ -13,7 +14,7 @@ const MAX_LEN = 60;
 const mult = g => (g.round === g.total ? 2 : 1);
 
 function drawPrompt(g) {
-  if (!g.deck.length) g.deck = shuffle(PROMPTS);
+  if (!g.deck.length) g.deck = shuffle(g.src);
   return g.deck.pop();
 }
 
@@ -104,9 +105,11 @@ module.exports = {
   desc: 'עונים על שאלות מצחיקות, והקהל מצביע מי יותר מצחיק',
   minPlayers: 3,
   rounds: { min: 1, max: 4, def: 2, label: 'סיבובים' },
+  spicy: true,
 
   start(room, api, opts) {
-    room.g = { phase: null, round: 0, total: opts.rounds, deck: shuffle(PROMPTS), matchups: [], m: -1, result: null };
+    const src = opts.spicy ? SPICY : PROMPTS;
+    room.g = { phase: null, round: 0, total: opts.rounds, src, deck: shuffle(src), matchups: [], m: -1, result: null };
     nextRound(room, api);
   },
 

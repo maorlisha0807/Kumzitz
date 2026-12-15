@@ -45,6 +45,7 @@ const GAMES = Object.fromEntries(
 const GAME_LIST = Object.values(GAMES).map(g => ({
   id: g.id, name: g.name, emoji: g.emoji, desc: g.desc, minPlayers: g.minPlayers, rounds: g.rounds,
   premium: isPremium(g.id),
+  spicy: !!g.spicy, // יש גרסת 🌶️ 18+
 }));
 const COUNTDOWN_MS = 3_600;        // הקפצה + 3, 2, 1
 const RANDOM_SPIN_MS = 1_600;      // "מכונת מזל" לפני משחק אקראי
@@ -143,6 +144,7 @@ function view(room, player) {
     phase: room.phase,            // lobby | countdown | playing
     gameId: room.gameId,
     rounds: room.rounds,
+    spicy: !!room.spicy,
     games: GAME_LIST,
     focus: room.focus || 0,
     premium: PREMIUM ? { enabled: true, packs: PACKS } : null,
@@ -164,24 +166,25 @@ function broadcast(room) {
   }
 }
 
-function startGame(room, gameId, rounds) {
+function startGame(room, gameId, rounds, spicy) {
   const game = GAMES[gameId];
   room.gameId = gameId;
   room.rounds = rounds;
+  room.spicy = spicy;
   room.phase = 'playing';
   room.countdown = null;
   for (const p of room.players.values()) p.score = 0;
-  game.start(room, api(room), { rounds });
+  game.start(room, api(room), { rounds, spicy });
 }
 
 // ספירה לאחור לפני המשחק (ואם נבחר "אקראי" – קודם סיבוב מכונת מזל)
-function countdown(room, gameId, rounds, random) {
+function countdown(room, gameId, rounds, random, spicy = false) {
   const total = COUNTDOWN_MS + (random ? RANDOM_SPIN_MS : 0);
   room.phase = 'countdown';
   room.gameId = gameId;
   room.g = null;
-  room.countdown = { gameId, rounds, random, totalMs: total * SCALE, spinMs: random ? RANDOM_SPIN_MS * SCALE : 0 };
-  setTimer(room, total, () => startGame(room, gameId, rounds));
+  room.countdown = { gameId, rounds, random, spicy, totalMs: total * SCALE, spinMs: random ? RANDOM_SPIN_MS * SCALE : 0 };
+  setTimer(room, total, () => startGame(room, gameId, rounds, spicy));
   broadcast(room);
 }
 
@@ -191,6 +194,7 @@ function backToMenu(room) {
   room.phase = 'lobby';
   room.g = null;
   room.countdown = null;
+  room.spicy = false;
   for (const p of room.players.values()) p.score = 0;
   // מי שהתנתק במהלך המשחק יוצא מהחדר
   for (const [id, p] of room.players) if (!p.connected) room.players.delete(id);
@@ -275,7 +279,7 @@ io.on('connection', socket => {
   });
 
   // ה-VIP מתחיל משחק (מהתפריט, או "שוב" בסוף משחק). gameId יכול להיות 'random'
-  socket.on('vip:start', ({ gameId, rounds } = {}, ack) => {
+  socket.on('vip:start', ({ gameId, rounds, spicy } = {}, ack) => {
     const { room, player } = ctx();
     if (!room || !player) return reply(ack, { ok: false });
     if (room.vipId !== player.id) return reply(ack, { ok: false, error: 'רק ה-VIP 👑 בוחר משחק' });
@@ -303,7 +307,8 @@ io.on('connection', socket => {
       saveWallets();
     }
     reply(ack, { ok: true });
-    countdown(room, gameId, clampRounds(game, random ? undefined : rounds), random);
+    // 🌶️ רק במשחקים שיש להם גרסה כזאת, ולא במשחק אקראי
+    countdown(room, gameId, clampRounds(game, random ? undefined : rounds), random, !random && !!game.spicy && spicy === true);
   });
 
   // רכישת קרדיטים – כרגע מצב הדגמה (בלי חיוב אמיתי)
