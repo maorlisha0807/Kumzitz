@@ -272,10 +272,10 @@ io.on('connection', socket => {
     countdown(room, gameId, clampRounds(game, random ? undefined : rounds), random);
   });
 
-  // המסך הראשי מאפס את המשחק וחוזר למסך הבית
-  socket.on('host:reset', (_, ack) => {
-    const { room } = ctx();
-    if (!room || socket.data?.role !== 'host' || room.hostSocket !== socket.id) return reply(ack, { ok: false });
+  // ה-VIP מאפס את המשחק (מהטלפון) וכולם חוזרים למסך הבית
+  socket.on('vip:reset', (_, ack) => {
+    const { room, player } = ctx();
+    if (!room || !player || room.vipId !== player.id) return reply(ack, { ok: false });
     reply(ack, { ok: true });
     backToMenu(room);
   });

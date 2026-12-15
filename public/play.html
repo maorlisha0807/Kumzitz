@@ -46,10 +46,10 @@
     .nf-phone { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 14px 11vw 20px; margin: 0 -18px; scrollbar-width: none; }
     .nf-phone::-webkit-scrollbar { display: none; }
     .nf-tile { flex: 0 0 76vw; max-width: 380px; height: 54vh; max-height: 460px; scroll-snap-align: center; border-radius: 26px; position: relative; overflow: hidden; text-align: right;
-      background: linear-gradient(145deg, var(--c1), var(--c2)); display: flex; flex-direction: column; justify-content: flex-end;
-      transform: scale(.9); opacity: .6; transition: transform .35s cubic-bezier(.22, 1, .36, 1), opacity .3s; }
+      background: linear-gradient(145deg, var(--c1), var(--c2)); display: flex; flex-direction: column; justify-content: flex-end; will-change: transform; }
     .nf-tile::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(10, 4, 25, .8), transparent 60%); pointer-events: none; }
-    .nf-tile.focused { transform: scale(1); opacity: 1; box-shadow: 0 0 0 4px #fff, 0 14px 30px rgba(0, 0, 0, .45); }
+    .nf-tile.focused { box-shadow: 0 0 0 4px #fff, 0 0 30px var(--c1), 0 14px 30px rgba(0, 0, 0, .45); }
+    .nf-mini .nf-tile { transform: none; opacity: 1; }
     .nf-tile.locked .nf-em { filter: grayscale(1); }
     .nf-em { position: absolute; top: 14px; left: 16px; font-size: 6.5rem; line-height: 1; transform: rotate(-8deg); z-index: 1; }
     .nf-body { position: relative; z-index: 2; padding: 18px; display: grid; gap: 6px; }
@@ -58,6 +58,7 @@
     .nf-meta { font-size: .85rem; color: #fff; font-weight: 600; }
     .nf-pick { margin-top: 8px; background: #fff; color: #1b1035; box-shadow: 0 5px 0 rgba(0, 0, 0, .3); }
     .nf-mini .nf-tile { margin: 0 auto; height: 40vh; }
+    .sheet[hidden] { display: none; }
     .sheet { position: fixed; inset: 0; z-index: 20; background: rgba(10, 4, 25, .75); display: flex; align-items: flex-end; backdrop-filter: blur(5px); }
     .sheet-card { width: 100%; background: var(--bg2); border-radius: 28px 28px 0 0; padding: 24px 22px 36px; display: grid; gap: 12px; text-align: center; animation: slideUp .35s cubic-bezier(.22, 1, .36, 1); }
     @keyframes slideUp { from { transform: translateY(100%); } }
@@ -65,8 +66,29 @@
     .stepper span { font-size: 3rem; font-weight: 800; min-width: 70px; color: var(--sun); }
     .stepper button { width: 64px; height: 64px; padding: 0; font-size: 2rem; border-radius: 50%; }
     .cd-em { font-size: 7rem; line-height: 1.1; }
-    .cd-num { height: 140px; display: grid; place-items: center; }
-    .cd-pop { display: inline-block; font-size: 6rem; font-weight: 800; color: var(--sun); animation: numPop .9s cubic-bezier(.2, 1.4, .4, 1) both; }
+    .cd-bg { position: fixed; inset: 0; z-index: 0; background: linear-gradient(145deg, var(--c1), var(--c2)); overflow: hidden; }
+    .cd-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, transparent 20%, rgba(10, 4, 25, .55) 85%); }
+    .cd-bg.zoomin { animation: zoomIn .6s cubic-bezier(.7, 0, .2, 1); }
+    @keyframes zoomIn { from { clip-path: inset(30% 12% 30% 12% round 26px); } to { clip-path: inset(0 round 0); } }
+    .cd-rays { position: absolute; left: 50%; top: 50%; width: 260vmax; height: 260vmax; margin: -130vmax 0 0 -130vmax;
+      background: repeating-conic-gradient(rgba(255, 255, 255, .13) 0 8deg, transparent 8deg 20deg); animation: rays 14s linear infinite; }
+    @keyframes rays { to { transform: rotate(360deg); } }
+    .cd-phone .big { color: #fff; }
+    .cd-ring { position: relative; width: 190px; height: 190px; margin: 0 auto; display: grid; place-items: center; }
+    .cd-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+    .cd-ring circle { fill: rgba(10, 4, 25, .35); stroke-width: 10; }
+    .cd-ring .trk { stroke: rgba(255, 255, 255, .2); }
+    .cd-ring .prog { fill: none; stroke: #fff; stroke-linecap: round; stroke-dasharray: 553; }
+    @keyframes ring { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 553; } }
+    .cd-num { position: relative; z-index: 1; display: grid; place-items: center; }
+    .cd-pop { display: inline-block; font-size: 5rem; font-weight: 800; text-shadow: 0 6px 0 rgba(0, 0, 0, .3); animation: numIn .55s cubic-bezier(.2, 1.5, .4, 1) both; }
+    @keyframes numIn { 0% { transform: perspective(500px) rotateX(-90deg) scale(2.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+    .home-btn { padding: 6px 12px; font-size: 1.2rem; background: var(--card); box-shadow: none; }
+    .top { gap: 8px; }
+    /* טיימר מעל השאלה */
+    .center > .timer { order: -1; }
+    .nf-tile.popin .nf-em { animation: emPop .6s cubic-bezier(.2, 1.6, .4, 1); }
+    @keyframes emPop { 0% { transform: rotate(-8deg) scale(.4); } 60% { transform: rotate(6deg) scale(1.2); } 100% { transform: rotate(-8deg) scale(1); } }
     .bounce { animation: bounceIn .9s cubic-bezier(.2, 1.4, .4, 1) both; }
     @keyframes bounceIn { 0% { transform: scale(.2); opacity: 0; } 55% { transform: scale(1.12); opacity: 1; } 75% { transform: scale(.96); } 100% { transform: scale(1); } }
     @keyframes numPop { 0% { transform: scale(2.6); opacity: 0; } 40% { transform: scale(.9); opacity: 1; } 100% { transform: scale(1); } }
@@ -75,6 +97,15 @@
 </head>
 <body>
   <div id="app"></div>
+  <div id="homeSheet" class="sheet" hidden>
+    <div class="sheet-card">
+      <div style="font-size:3rem">🏠</div>
+      <div class="big">לחזור למסך הבית?</div>
+      <div class="muted">המשחק ייעצר והניקוד יתאפס. כולם נשארים בחדר.</div>
+      <button id="homeYes">כן, לאפס</button>
+      <button id="homeNo" class="secondary">ביטול</button>
+    </div>
+  </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script>window.GAMES_UI = {};</script>
@@ -101,6 +132,9 @@
 
     let state = null, receivedAt = 0, joined = false, lastKey = '', errorMsg = '';
     let pick = null, phoneFocus = 0, sentFocus = 0; // בחירת משחק בטלפון של ה-VIP
+    const homeSheet = document.getElementById('homeSheet');
+    document.getElementById('homeNo').onclick = () => { homeSheet.hidden = true; };
+    document.getElementById('homeYes').onclick = () => { homeSheet.hidden = true; send('vip:reset'); };
 
     // ---------- הצטרפות ----------
     function showJoin(msg = '') {
@@ -172,8 +206,12 @@
       const vipName = esc(s.players.find(p => p.id === s.vipId)?.name || 'ה-VIP');
 
       if (s.phase === 'countdown') {
+        const cg = s.countdown.random ? 'random' : s.countdown.gameId;
+        const [c1, c2] = CATALOG[cg] || CATALOG.random;
         return { key: 'cd' + s.countdown.gameId,
-          html: `<div class="center"><div class="cd-phone" id="cdTile"></div><div class="cd-num" id="cdNum"></div></div>` };
+          html: `<div class="cd-bg zoomin" id="cdBg" style="--c1:${c1};--c2:${c2}"><div class="cd-rays"></div></div>
+            <div class="center" style="position:relative;z-index:1"><div class="cd-phone" id="cdTile"></div>
+            <div class="cd-ring"><svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="88"/><circle class="prog" id="cdProg" cx="100" cy="100" r="88"/></svg><div class="cd-num" id="cdNum"></div></div></div>` };
       }
       if (s.phase === 'lobby' || !s.g) {
         const tiles = tileList(s.games);
@@ -247,8 +285,11 @@
 
       const game = s.games.find(g => g.id === s.gameId);
       const title = s.phase === 'playing' && game ? `${game.emoji} ${esc(game.name)}` : 'קומ<span>זיץ</span>';
-      app.innerHTML = `<div class="top"><div class="logo">${title}</div>
+      const home = s.me.isVip && s.phase !== 'lobby' ? '<button class="home-btn" id="homeBtn" aria-label="חזרה למסך הבית">🏠</button>' : '';
+      app.innerHTML = `<div class="top"><div class="logo">${title}</div>${home}
         <div class="me">${meHtml}</div></div>${html}`;
+      const hb = document.getElementById('homeBtn');
+      if (hb) hb.onclick = () => { homeSheet.hidden = false; SFX.fx.tap(); };
 
       const again = document.querySelector('input[data-keep]');
       if (again && typedVal && again.dataset.keep === typedId) again.value = typedVal;
@@ -278,10 +319,24 @@
       if (!box) return;
       const tiles = [...box.children];
       const mark = i => tiles.forEach((t, k) => t.classList.toggle('focused', k === i));
+      // אפקט תלת-ממדי רציף בזמן ההחלקה
+      let raf = 0;
+      const shape = () => {
+        raf = 0;
+        const mid = box.getBoundingClientRect().left + box.clientWidth / 2;
+        tiles.forEach(t => {
+          const r = t.getBoundingClientRect();
+          const d = (r.left + r.width / 2 - mid) / r.width, a = Math.min(Math.abs(d), 1.5);
+          t.style.transform = `perspective(900px) rotateY(${-d * 24}deg) scale(${1 - a * 0.14})`;
+          t.style.opacity = 1 - a * 0.4;
+        });
+      };
+      box.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(shape); });
       // חוזרים לאותו משחק שהיה בפוקוס לפני הרענון
       const start = tiles[phoneFocus] || tiles[0];
       box.scrollLeft += start.getBoundingClientRect().left + start.offsetWidth / 2 - box.getBoundingClientRect().left - box.clientWidth / 2;
       mark(phoneFocus);
+      shape();
       let timer = null;
       box.onscroll = () => {
         clearTimeout(timer);
@@ -293,6 +348,7 @@
             const d = Math.abs(r.left + r.width / 2 - mid);
             if (d < dist) { dist = d; best = k; }
           });
+          if (best !== phoneFocus) { const t = tiles[best]; t.classList.remove('popin'); t.offsetWidth; t.classList.add('popin'); }
           phoneFocus = best;
           mark(best);
           if (best !== sentFocus) { sentFocus = best; socket.emit('vip:focus', { index: best }); SFX.fx.tap(); }
@@ -332,13 +388,16 @@
       if (!tile || !num) return;
       const elapsed = c.totalMs - (s.remainingMs - (Date.now() - receivedAt));
       const g = s.games.find(x => x.id === c.gameId);
+      const setBg = id => { const [a, b] = CATALOG[id]; const bg = document.getElementById('cdBg'); bg.style.setProperty('--c1', a); bg.style.setProperty('--c2', b); };
       if (c.random && elapsed < c.spinMs) {
         const k = Math.floor(elapsed / 90) % s.games.length;
-        tile.innerHTML = `<div class="cd-em">${s.games[k].emoji}</div>`;
+        tile.innerHTML = `<div class="cd-em">${s.games[k].emoji}</div><div class="big">${esc(s.games[k].name)}</div>`;
+        setBg(s.games[k].id);
         return;
       }
       if (!tile.dataset.done) {
         tile.dataset.done = 1;
+        setBg(g.id);
         tile.innerHTML = `<div class="bounce"><div class="cd-em">${g.emoji}</div><div class="big">${esc(g.name)}</div></div>`;
       }
       const t = elapsed - c.spinMs;
@@ -346,8 +405,11 @@
       const label = n === '' ? '' : n === 0 ? 'יאללה!' : String(n);
       if (label !== cdShown) {
         cdShown = label;
-        num.innerHTML = label ? `<span class="cd-pop">${label}</span>` : '';
-        if (label && navigator.vibrate) navigator.vibrate(40);
+        const color = { '3': '#ff5c8a', '2': '#ffc94a', '1': '#3ee0a8' }[label] || '#fff';
+        num.innerHTML = label ? `<span class="cd-pop" style="color:${color}">${label}</span>` : '';
+        const ring = document.getElementById('cdProg');
+        if (ring) { ring.style.stroke = color; ring.style.animation = 'none'; ring.getBoundingClientRect(); ring.style.animation = /\d/.test(label) ? 'ring 1s linear forwards' : 'none'; }
+        if (label && navigator.vibrate) navigator.vibrate(label === 'יאללה!' ? [60, 40, 60] : 40);
       }
     }
     setInterval(cdTick, 60);
