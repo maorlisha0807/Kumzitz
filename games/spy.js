@@ -1,6 +1,7 @@
 // המרגל – כולם יודעים איפה הם נמצאים, חוץ מהמרגל. שואלים שאלות ומצביעים מי המרגל
 const { shuffle } = require('../lib/util');
 const LOCATIONS = require('../data/spy.json');
+const SPICY = require('../data/spy_spicy.json'); // מצב 🌶️ 18+
 
 const DISCUSS_MS = 240_000;
 const VOTE_MS = 40_000;
@@ -19,7 +20,7 @@ function nextRound(room, api) {
     g.phase = 'end';
     return api.broadcast();
   }
-  if (!g.deck.length) g.deck = shuffle(LOCATIONS);
+  if (!g.deck.length) g.deck = shuffle(g.src);
   const active = api.active().map(p => p.id);
   // מרגל אחר בכל סיבוב, כשאפשר
   const fresh = active.filter(id => !g.pastSpies.includes(id));
@@ -117,9 +118,11 @@ module.exports = {
   desc: 'כולם יודעים איפה הם, חוץ מהמרגל. מי לא יודע על מה מדברים?',
   minPlayers: 3,
   rounds: { min: 1, max: 6, def: 3, label: 'סיבובים' },
+  spicy: true,
 
   start(room, api, opts) {
-    room.g = { phase: null, round: 0, total: opts.rounds, deck: shuffle(LOCATIONS), pastSpies: [], ready: new Set(), votes: new Map(), gains: new Map() };
+    const src = opts.spicy ? SPICY : LOCATIONS;
+    room.g = { phase: null, round: 0, total: opts.rounds, src, deck: shuffle(src), pastSpies: [], ready: new Set(), votes: new Map(), gains: new Map() };
     nextRound(room, api);
   },
 
@@ -146,7 +149,7 @@ module.exports = {
     if (type === 'spyguess') {
       if (player.id !== g.spy || !['discuss', 'spyguess'].includes(g.phase)) return { ok: false };
       const guess = String(payload.location || '');
-      if (!LOCATIONS.includes(guess)) return { ok: false };
+      if (!g.src.includes(guess)) return { ok: false };
       const correct = guess === g.location;
       if (g.phase === 'discuss') {
         if (correct) gain(api, g, g.spy, P_SPY_ESCAPE);
@@ -165,7 +168,7 @@ module.exports = {
     const g = room.g;
     const v = {
       phase: g.phase, round: g.round, totalRounds: g.total, multiplier: 1,
-      locations: [...LOCATIONS].sort((a, b) => a.localeCompare(b, 'he')),
+      locations: [...g.src].sort((a, b) => a.localeCompare(b, 'he')),
       firstAsker: api_name(room, g.firstAsker),
       spyName: g.phase === 'spyguess' ? api_name(room, g.spy) : undefined,
       done: g.phase === 'discuss' ? [...g.ready] : g.phase === 'voting' ? [...g.votes.keys()] : [],
