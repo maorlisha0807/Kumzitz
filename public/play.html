@@ -83,6 +83,10 @@
     .cd-num { position: relative; z-index: 1; display: grid; place-items: center; }
     .cd-pop { display: inline-block; font-size: 5rem; font-weight: 800; text-shadow: 0 6px 0 rgba(0, 0, 0, .3); animation: numIn .55s cubic-bezier(.2, 1.5, .4, 1) both; }
     @keyframes numIn { 0% { transform: perspective(500px) rotateX(-90deg) scale(2.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+    .spicy { display: flex; gap: 12px; align-items: center; text-align: right; background: var(--card); border-radius: 18px; padding: 12px 16px; cursor: pointer; }
+    .spicy input { width: 26px; height: 26px; accent-color: #d6336c; }
+    .spicy.on { background: #d6336c; }
+    .spicy small { opacity: .85; }
     .home-btn { padding: 6px 12px; font-size: 1.2rem; background: var(--card); box-shadow: none; }
     .top { gap: 8px; }
     /* טיימר מעל השאלה */
@@ -235,8 +239,10 @@
               <span>${pick.rounds}</span>
               <button class="secondary" data-step="1" ${pick.rounds >= r.max ? 'disabled' : ''}>+</button>
             </div>
+            ${g.spicy ? `<label class="spicy ${pick.spicy ? 'on' : ''}"><input type="checkbox" id="spicyBox" ${pick.spicy ? 'checked' : ''}>
+              <span><b>🌶️ גרסה ספייסי</b><br><small>אני מאשר/ת שכל המשתתפים מעל גיל 18</small></span></label>` : ''}
             ${err}
-            <button data-go>יאללה! 🚀</button>
+            <button data-go>יאללה! ${pick.spicy ? '🌶️' : '🚀'}</button>
             <button class="secondary" data-cancel>חזרה</button>
           </div></div>`;
         }
@@ -257,7 +263,7 @@
       if (s.g.phase === 'end') {
         const place = rankOf(s);
         const vip = s.me.isVip
-          ? `<button data-start="${s.gameId}" data-rounds="${s.rounds}">שוב! 🔁</button><button class="secondary" data-menu>לתפריט המשחקים</button>`
+          ? `<button data-start="${s.gameId}" data-rounds="${s.rounds}" data-spicy="${s.spicy ? 1 : ''}">שוב! 🔁</button><button class="secondary" data-menu>לתפריט המשחקים</button>`
           : `<div class="muted">מחכים ש${vipName} 👑 יבחר/תבחר מה עכשיו</div>`;
         return { key: ['end', s.me.isVip, errorMsg].join('|'),
           html: `<div class="center" ${place === 1 ? 'data-sfx="fanfare"' : ''}><div class="emoji">${['🏆', '🥈', '🥉'][place - 1] || '🎭'}</div>
@@ -284,7 +290,7 @@
       const typedId = typed?.dataset.keep, typedVal = typed?.value;
 
       const game = s.games.find(g => g.id === s.gameId);
-      const title = s.phase === 'playing' && game ? `${game.emoji} ${esc(game.name)}` : 'קומ<span>זיץ</span>';
+      const title = s.phase === 'playing' && game ? `${game.emoji} ${esc(game.name)}${s.spicy ? ' 🌶️' : ''}` : 'קומ<span>זיץ</span>';
       const home = s.me.isVip && s.phase !== 'lobby' ? '<button class="home-btn" id="homeBtn" aria-label="חזרה למסך הבית">🏠</button>' : '';
       app.innerHTML = `<div class="top"><div class="logo">${title}</div>${home}
         <div class="me">${meHtml}</div></div>${html}`;
@@ -296,7 +302,7 @@
       if (again) again.focus();
 
       // חיבור כפתורים וטפסים בצורה גנרית
-      app.querySelectorAll('[data-start]').forEach(b => b.onclick = () => send('vip:start', { gameId: b.dataset.start, rounds: Number(b.dataset.rounds) || undefined }));
+      app.querySelectorAll('[data-start]').forEach(b => b.onclick = () => send('vip:start', { gameId: b.dataset.start, rounds: Number(b.dataset.rounds) || undefined, spicy: !!b.dataset.spicy }));
       app.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => send('vip:menu'));
       app.querySelectorAll('button[data-act]').forEach(b => b.onclick = () => act(b.dataset.act, JSON.parse(b.dataset.payload || '{}')));
       app.querySelectorAll('form[data-act]').forEach(f => f.onsubmit = e => {
@@ -373,7 +379,9 @@
         render();
       });
       const go = app.querySelector('[data-go]');
-      if (go) go.onclick = () => send('vip:start', { gameId: pick.gameId, rounds: pick.rounds });
+      const sb = app.querySelector('#spicyBox');
+      if (sb) sb.onchange = () => { pick.spicy = sb.checked; SFX.fx.tap(); render(); };
+      if (go) go.onclick = () => send('vip:start', { gameId: pick.gameId, rounds: pick.rounds, spicy: !!pick.spicy });
       const cancel = app.querySelector('[data-cancel]');
       if (cancel) cancel.onclick = () => { pick = null; errorMsg = ''; render(); };
     }

@@ -1,6 +1,7 @@
 // על הסקאלה – שחקן אחד רואה נקודה סודית על סקאלה ונותן רמז, כולם מנחשים איפה היא
 const { shuffle } = require('../lib/util');
 const PAIRS = require('../data/scale.json');
+const SPICY = require('../data/scale_spicy.json'); // מצב 🌶️ 18+
 
 const CLUE_MS = 50_000;
 const GUESS_MS = 30_000;
@@ -29,7 +30,7 @@ function nextRound(room, api) {
     if (api.player(id)?.connected) giver = id;
   }
   if (!giver) { g.phase = 'end'; return api.broadcast(); }
-  if (!g.deck.length) g.deck = shuffle(PAIRS);
+  if (!g.deck.length) g.deck = shuffle(g.src);
   g.giver = giver;
   g.pair = g.deck.pop();
   g.target = 5 + Math.floor(Math.random() * 91);
@@ -79,11 +80,13 @@ module.exports = {
   minPlayers: 2,
 
   rounds: { min: 3, max: 12, def: 6, label: 'סיבובים' },
+  spicy: true,
 
   start(room, api, opts) {
     const order = shuffle(api.active().map(p => p.id));
     const total = opts.rounds;
-    room.g = { phase: null, round: 0, total, order, deck: shuffle(PAIRS), guesses: new Map() };
+    const src = opts.spicy ? SPICY : PAIRS;
+    room.g = { phase: null, round: 0, total, order, src, deck: shuffle(src), guesses: new Map() };
     nextRound(room, api);
   },
 

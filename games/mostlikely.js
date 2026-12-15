@@ -1,6 +1,7 @@
 // מי מאיתנו? – כולם מצביעים מי הכי סביר ש...; מי שהצביע כמו הרוב מקבל נקודות
 const { shuffle } = require('../lib/util');
 const PROMPTS = require('../data/mostlikely.json');
+const SPICY = require('../data/mostlikely_spicy.json'); // מצב 🌶️ 18+
 
 const VOTE_MS = 20_000;
 const RESULT_MS = 8_000;
@@ -17,7 +18,7 @@ function nextRound(room, api) {
     g.phase = 'end';
     return api.broadcast();
   }
-  if (!g.deck.length) g.deck = shuffle(PROMPTS);
+  if (!g.deck.length) g.deck = shuffle(g.src);
   g.prompt = g.deck.pop();
   g.votes = new Map();
   g.voteAt = new Map();
@@ -78,9 +79,11 @@ module.exports = {
   desc: 'מצביעים מי מהחבר׳ה הכי סביר ש... ומרוויחים כשמנחשים את הרוב',
   minPlayers: 3,
   rounds: { min: 4, max: 15, def: 8, label: 'שאלות' },
+  spicy: true,
 
   start(room, api, opts) {
-    room.g = { phase: null, round: 0, total: opts.rounds, voteAt: new Map(), deck: shuffle(PROMPTS), votes: new Map(), gains: new Map(), result: null };
+    const src = opts.spicy ? SPICY : PROMPTS;
+    room.g = { phase: null, round: 0, total: opts.rounds, voteAt: new Map(), src, deck: shuffle(src), votes: new Map(), gains: new Map(), result: null };
     nextRound(room, api);
   },
 

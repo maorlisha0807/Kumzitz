@@ -149,6 +149,8 @@
     .spark { position: absolute; left: 50%; top: 50%; width: 2.2vh; height: 2.2vh; border-radius: 50%; pointer-events: none; z-index: 2; }
     .enter { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: linear-gradient(145deg, var(--c1), var(--c2)); pointer-events: none; }
 
+    .spicy-tag { font-size: 2.2vh; background: #d6336c; color: #fff; padding: .4vh 1vw; border-radius: 999px; vertical-align: middle; }
+
     /* טיימר מעל השאלה */
     .stage > .big-timer { order: -1; min-width: 12vh; height: 12vh; border-radius: 50%; display: grid; place-items: center;
       background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 .6vh var(--sun); font-size: 6vh; margin-bottom: -1vh; }
@@ -332,7 +334,7 @@
             <svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="88"/><circle class="prog" id="cdProg" cx="100" cy="100" r="88"/></svg>
             <div class="cd-num" id="cdNum"></div>
           </div>
-          <div class="cd-info" id="cdInfo">${c.random ? '🎲 מגרילים משחק…' : `${esc(g.rounds.label)}: ${c.rounds}`}</div>
+          <div class="cd-info" id="cdInfo">${c.random ? '🎲 מגרילים משחק…' : `${esc(g.rounds.label)}: ${c.rounds}${c.spicy ? ' · 🌶️ ספייסי 18+' : ''}`}</div>
         </div>`;
     }
     // זום: הכרטיס שנבחר מתרחב לכל המסך
@@ -418,7 +420,7 @@
       const s = state;
       const game = s.games.find(g => g.id === s.gameId);
       const title = s.phase === 'playing' && game
-        ? `<div class="logo">${game.emoji} ${esc(game.name)}</div>`
+        ? `<div class="logo">${game.emoji} ${esc(game.name)}${s.spicy ? ' <span class="spicy-tag">🌶️ ספייסי</span>' : ''}</div>`
         : `<div class="logo">קומ<span>זיץ</span></div>`;
       const header = `<header>${title}<div class="muted">קוד חדר: <b style="color:var(--sun);direction:ltr;display:inline-block">${s.code}</b></div></header>`;
 
