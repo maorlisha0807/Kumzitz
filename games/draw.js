@@ -86,7 +86,6 @@ module.exports = {
   emoji: '🎨',
   desc: 'אחד מצייר בטלפון, כולם מנחשים מהמסך',
   minPlayers: 3,
-  premium: true, // משחק בתשלום (קרדיט אחד)
   rounds: { min: 1, max: 3, def: 1, label: 'סבבים (בכל סבב כל אחד מצייר פעם אחת)' },
 
   stop(room) { if (room.g) clearHints(room.g); },
