@@ -156,6 +156,8 @@
 
     /* ניקוד */
     .board { width: min(800px, 80vw); display: grid; gap: 1.4vh; }
+    .board.wide { width: min(1300px, 92vw); grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(6, auto); gap: 1.2vh 2vw; }
+    .board.wide .row { padding: 1.1vh 2.4vh; font-size: 2.7vh; }
     .row { display: flex; justify-content: space-between; background: var(--card); padding: 1.6vh 3vh; border-radius: var(--radius); font-size: 3.2vh; font-weight: 800; }
     .row:first-child { background: var(--sun); color: #1b1035; }
     .winner { font-size: 9vh; margin: 0; display: flex; align-items: center; gap: 2vw; }
@@ -317,7 +319,8 @@
 
     function scoreboard() {
       const rows = [...state.players].sort((a, b) => b.score - a.score);
-      return `<div class="board">${rows.map((p, i) =>
+      // הרבה שחקנים: שתי עמודות קומפקטיות, כדי שהכל ייכנס במסך
+      return `<div class="board ${rows.length > 8 ? 'wide' : ''}">${rows.map((p, i) =>
         `<div class="row pop" style="animation-delay:${i * 0.12}s"><span class="who">${i + 1}. ${avatarSvg(p.avatar)} ${esc(p.name)}</span><span>${p.score.toLocaleString('he-IL')}</span></div>`
       ).join('')}</div>`;
     }
