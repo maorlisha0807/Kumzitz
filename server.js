@@ -23,10 +23,10 @@ const GAMES = Object.fromEntries(
 );
 // חבילות נושא: data/packs/*.json – לכל חבילה תוכן לחלק מהמשחקים
 const fs = require('fs');
-const PACKS = fs.readdirSync(path.join(__dirname, 'data/packs')).filter(f => f.endsWith('.json'))
+const THEME_PACKS = fs.readdirSync(path.join(__dirname, 'data/packs')).filter(f => f.endsWith('.json'))
   .map(f => JSON.parse(fs.readFileSync(path.join(__dirname, 'data/packs', f), 'utf8')))
   .sort((a, b) => (a.order || 0) - (b.order || 0));
-const packsFor = gameId => PACKS.filter(pk => Array.isArray(pk[gameId]) && pk[gameId].length)
+const packsFor = gameId => THEME_PACKS.filter(pk => Array.isArray(pk[gameId]) && pk[gameId].length)
   .map(pk => ({ id: pk.id, name: pk.name, emoji: pk.emoji }));
 const GAME_LIST = Object.values(GAMES).map(g => ({
   id: g.id, name: g.name, emoji: g.emoji, desc: g.desc, minPlayers: g.minPlayers, rounds: g.rounds,
@@ -288,7 +288,7 @@ function startGame(room, o, customItems = []) {
   room.countdown = null;
   room.compose = null;
   for (const p of room.players.values()) p.score = 0;
-  const pack = o.pack ? PACKS.find(pk => pk.id === o.pack)?.[o.gameId] : null;
+  const pack = o.pack ? THEME_PACKS.find(pk => pk.id === o.pack)?.[o.gameId] : null;
   game.start(room, api(room), { rounds: o.rounds, spicy: o.spicy, pack: pack || null, custom: customItems });
 }
 
@@ -316,7 +316,7 @@ function countdown(room, o) {
   room.g = null;
   room.timeMul = 1; // הספירה עצמה לא מושפעת
   if (!room.night) room.night = { startedAt: Date.now(), games: [], highlights: [], totals: {}, wins: {} };
-  const packInfo = o.pack ? PACKS.find(pk => pk.id === o.pack) : null;
+  const packInfo = o.pack ? THEME_PACKS.find(pk => pk.id === o.pack) : null;
   room.countdown = { ...o, pack: packInfo ? { name: packInfo.name, emoji: packInfo.emoji } : null, totalMs: total * SCALE, spinMs: o.random ? RANDOM_SPIN_MS * SCALE : 0 };
   setTimer(room, total, () => (o.custom && GAMES[o.gameId].custom ? startCompose(room, o) : startGame(room, o)));
   broadcast(room);

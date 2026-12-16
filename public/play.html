@@ -365,7 +365,7 @@
             </div>
             <div class="muted">⏱️ זמן לתשובה: <b style="color:var(--sun)">${Math.round(g.mainSec * (pick.time || 1))} שניות</b> (${TIME_NAMES[pick.time || 1]})</div>
             <div class="tsteps">${s.timeOptions.map(t => `<button data-time="${t}" class="${(pick.time || 1) === t ? 'on' : ''}">${Math.round(g.mainSec * t)}</button>`).join('')}</div>
-            ${g.packs?.length ? `<div class="muted">תוכן</div><div class="pchips"><button data-pack="" class="${pick.pack ? '' : 'on'}">🎲 רגיל</button>${g.packs.map(pk => `<button data-pack="${pk.id}" class="${pick.pack === pk.id ? 'on' : ''}">${pk.emoji} ${esc(pk.name)}</button>`).join('')}</div>` : ''}
+            ${g.packs?.length ? `<div class="muted">תוכן</div><div class="pchips"><button data-theme="" class="${pick.pack ? '' : 'on'}">🎲 רגיל</button>${g.packs.map(pk => `<button data-theme="${pk.id}" class="${pick.pack === pk.id ? 'on' : ''}">${pk.emoji} ${esc(pk.name)}</button>`).join('')}</div>` : ''}
             ${g.custom ? `<label class="spicy ${pick.custom ? 'on' : ''}"><input type="checkbox" id="customBox" ${pick.custom ? 'checked' : ''}>
               <span><b>✍️ גם אנחנו כותבים שאלות</b><br><small>לפני המשחק כל אחד כותב שאלה או שתיים, והן מתערבבות במשחק</small></span></label>` : ''}
             ${g.spicy && !pick.pack ? `<label class="spicy ${pick.spicy ? 'on' : ''}"><input type="checkbox" id="spicyBox" ${pick.spicy ? 'checked' : ''}>
@@ -393,7 +393,7 @@
       if (s.g.phase === 'end') {
         const place = rankOf(s);
         const vip = s.me.isVip
-          ? `<button data-start="${s.gameId}" data-rounds="${s.rounds}" data-spicy="${s.spicy ? 1 : ''}" data-time="${s.timeMul || 1}" data-custom="${s.custom ? 1 : ''}" data-pack="${s.pack || ''}">שוב! 🔁</button><button class="secondary" data-menu>לתפריט המשחקים</button>`
+          ? `<button data-start="${s.gameId}" data-rounds="${s.rounds}" data-spicy="${s.spicy ? 1 : ''}" data-time="${s.timeMul || 1}" data-custom="${s.custom ? 1 : ''}" data-theme="${s.pack || ''}">שוב! 🔁</button><button class="secondary" data-menu>לתפריט המשחקים</button>`
           : `<div class="muted">מחכים ש${vipName} 👑 יבחר/תבחר מה עכשיו</div>`;
         return { key: ['end', s.me.isVip, errorMsg].join('|'),
           html: `<div class="center" ${place === 1 ? 'data-sfx="fanfare"' : ''}><div class="emoji">${['🏆', '🥈', '🥉'][place - 1] || '🎭'}</div>
@@ -437,7 +437,7 @@
       if (again) again.focus();
 
       // חיבור כפתורים וטפסים בצורה גנרית
-      app.querySelectorAll('[data-start]').forEach(b => b.onclick = () => send('vip:start', { gameId: b.dataset.start, rounds: Number(b.dataset.rounds) || undefined, spicy: !!b.dataset.spicy, time: Number(b.dataset.time) || 1, custom: !!b.dataset.custom, pack: b.dataset.pack || undefined }));
+      app.querySelectorAll('[data-start]').forEach(b => b.onclick = () => send('vip:start', { gameId: b.dataset.start, rounds: Number(b.dataset.rounds) || undefined, spicy: !!b.dataset.spicy, time: Number(b.dataset.time) || 1, custom: !!b.dataset.custom, pack: b.dataset.theme || undefined }));
       app.querySelectorAll('[data-recap]').forEach(b => b.onclick = () => openRecap());
       app.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => send('vip:menu'));
       app.querySelectorAll('button[data-act]').forEach(b => b.onclick = () => act(b.dataset.act, JSON.parse(b.dataset.payload || '{}')));
@@ -520,7 +520,7 @@
       app.querySelectorAll('[data-time]').forEach(b => b.onclick = () => { pick.time = Number(b.dataset.time); SFX.fx.tap(); render(); });
       const cb = app.querySelector('#customBox');
       if (cb) cb.onchange = () => { pick.custom = cb.checked; SFX.fx.tap(); render(); };
-      app.querySelectorAll('[data-pack]').forEach(b => b.onclick = () => { pick.pack = b.dataset.pack || null; if (pick.pack) pick.spicy = false; SFX.fx.tap(); render(); });
+      app.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { pick.pack = b.dataset.theme || null; if (pick.pack) pick.spicy = false; SFX.fx.tap(); render(); });
       if (go) go.onclick = () => send('vip:start', { gameId: pick.gameId, rounds: pick.rounds, spicy: !!pick.spicy, time: pick.time || 1, custom: !!pick.custom, pack: pick.pack || undefined });
       const cancel = app.querySelector('[data-cancel]');
       if (cancel) cancel.onclick = () => { pick = null; errorMsg = ''; render(); };
