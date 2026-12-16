@@ -14,7 +14,7 @@ const { normalize } = require('./lib/util');
 // ---------- הגדרות ----------
 const PORT = Number(process.env.PORT) || 3000;
 const SCALE = Number(process.env.TIME_SCALE) || 1; // לבדיקות: 0.1 = כל הטיימרים מהירים פי 10
-const MAX_PLAYERS = 8;
+const MAX_PLAYERS = 12;
 
 // ---------- המשחקים ----------
 // כל משחק הוא מודול בתיקייה games/ עם: id, name, emoji, desc, minPlayers, start, action, view, playerLeft
@@ -29,7 +29,7 @@ const THEME_PACKS = fs.readdirSync(path.join(__dirname, 'data/packs')).filter(f 
 const packsFor = gameId => THEME_PACKS.filter(pk => Array.isArray(pk[gameId]) && pk[gameId].length)
   .map(pk => ({ id: pk.id, name: pk.name, emoji: pk.emoji }));
 const GAME_LIST = Object.values(GAMES).map(g => ({
-  id: g.id, name: g.name, emoji: g.emoji, desc: g.desc, minPlayers: g.minPlayers, rounds: g.rounds,
+  id: g.id, name: g.name, emoji: g.emoji, desc: g.desc, minPlayers: g.minPlayers, maxPlayers: MAX_PLAYERS, rounds: g.rounds,
   spicy: !!g.spicy, // יש גרסת 🌶️ 18+
   mainSec: Math.round(g.mainMs / 1000), // הזמן של שלב התשובה העיקרי (לבחירת זמן)
   custom: g.custom || null,              // אפשר לכתוב שאלות משלכם לפני המשחק
