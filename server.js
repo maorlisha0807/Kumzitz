@@ -40,7 +40,7 @@ const isPremium = gameId => PREMIUM && !FREE_GAMES.includes(gameId);
 // ---------- המשחקים ----------
 // כל משחק הוא מודול בתיקייה games/ עם: id, name, emoji, desc, minPlayers, start, action, view, playerLeft
 const GAMES = Object.fromEntries(
-  ['charta', 'punch', 'mostlikely', 'draw', 'spy', 'twotruths', 'scale', 'oneword'].map(id => [id, require(`./games/${id}`)])
+  ['charta', 'punch', 'mostlikely', 'draw', 'spy', 'scale', 'oneword'].map(id => [id, require(`./games/${id}`)])
 );
 const GAME_LIST = Object.values(GAMES).map(g => ({
   id: g.id, name: g.name, emoji: g.emoji, desc: g.desc, minPlayers: g.minPlayers, rounds: g.rounds,

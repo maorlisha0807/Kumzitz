@@ -77,16 +77,6 @@
     .loc-grid { display: flex; flex-wrap: wrap; gap: .8vh; justify-content: center; max-width: 88vw; }
     .loc-grid span { background: var(--card); padding: .6vh 1.2vw; border-radius: 999px; font-size: 1.9vh; }
 
-    /* שתי אמיתות ושקר */
-    .tt-cards { display: grid; gap: 2vh; width: min(1100px, 88vw); }
-    .tt-card { background: #fff; color: #1b1035; border-radius: var(--radius); padding: 2.2vh 3vh; display: grid; grid-template-columns: auto 1fr; gap: .6vh 2.5vh; align-items: center; text-align: right; }
-    .tt-card .num { font-size: 4vh; font-weight: 800; color: var(--fire); grid-row: span 2; }
-    .tt-card .tag { font-size: 2.6vh; font-weight: 800; grid-row: span 2; }
-    .tt-card .txt { font-size: 3.4vh; font-weight: 800; }
-    .tt-card .who { font-size: 2.1vh; color: #6b5aa6; }
-    .tt-card.truth { background: var(--mint); }
-    .tt-card.lie { background: var(--rose); color: #fff; transform: scale(1.03); }
-    .tt-card.lie .who { color: #fff; }
 
     /* על הסקאלה */
     .spectrum { display: grid; grid-template-columns: auto 1fr auto; gap: 2vw; align-items: center; width: min(1200px, 90vw); }
@@ -195,7 +185,6 @@
   <script src="/games/mostlikely.js"></script>
   <script src="/games/draw.js"></script>
   <script src="/games/spy.js"></script>
-  <script src="/games/twotruths.js"></script>
   <script src="/games/scale.js"></script>
   <script src="/games/oneword.js"></script>
   <script src="/sound.js"></script>

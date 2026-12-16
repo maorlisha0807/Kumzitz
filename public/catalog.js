@@ -5,7 +5,6 @@ window.CATALOG = {
   mostlikely: ['#2fd6a0', '#2f80ff'],
   draw:       ['#ff5c8a', '#9b4dff'],
   spy:        ['#3b3b6d', '#d6336c'],
-  twotruths:  ['#9b4dff', '#3a7bff'],
   scale:      ['#2f80ff', '#2fd6a0'],
   oneword:    ['#ff9f1c', '#2ec4b6'],
   random:     ['#ffc94a', '#9b4dff'],
