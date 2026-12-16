@@ -13,8 +13,8 @@ const MAX_LEN = 60;
 
 const mult = g => (g.round === g.total ? 2 : 1);
 
-function drawPrompt(g) {
-  if (!g.deck.length) g.deck = shuffle(g.src);
+function drawPrompt(g, api) {
+  if (!g.deck.length) g.deck = api.deck(g.src);
   return g.deck.pop();
 }
 
@@ -30,7 +30,7 @@ function nextRound(room, api) {
   const ids = shuffle(api.active().map(p => p.id));
   const n = ids.length;
   g.matchups = ids.map((id, i) => ({
-    prompt: drawPrompt(g), a: id, b: ids[(i + 1) % n], ansA: null, ansB: null, votes: new Map(),
+    prompt: drawPrompt(g, api), a: id, b: ids[(i + 1) % n], ansA: null, ansB: null, votes: new Map(),
   }));
   g.m = -1;
   g.result = null;
@@ -99,6 +99,7 @@ function check(room, api) {
 }
 
 module.exports = {
+  mainMs: WRITE_MS,
   id: 'punch',
   name: "פאנץ'",
   emoji: '🎤',
@@ -109,7 +110,7 @@ module.exports = {
 
   start(room, api, opts) {
     const src = opts.spicy ? SPICY : PROMPTS;
-    room.g = { phase: null, round: 0, total: opts.rounds, src, deck: shuffle(src), matchups: [], m: -1, result: null };
+    room.g = { phase: null, round: 0, total: opts.rounds, src, deck: api.deck(src), matchups: [], m: -1, result: null };
     nextRound(room, api);
   },
 

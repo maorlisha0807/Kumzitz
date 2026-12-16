@@ -19,12 +19,19 @@ const MAX_PLAYERS = 8;
 // ---------- המשחקים ----------
 // כל משחק הוא מודול בתיקייה games/ עם: id, name, emoji, desc, minPlayers, start, action, view, playerLeft
 const GAMES = Object.fromEntries(
-  ['charta', 'punch', 'mostlikely', 'draw', 'spy', 'twotruths', 'scale'].map(id => [id, require(`./games/${id}`)])
+  ['charta', 'punch', 'mostlikely', 'draw', 'spy', 'twotruths', 'scale', 'oneword'].map(id => [id, require(`./games/${id}`)])
 );
 const GAME_LIST = Object.values(GAMES).map(g => ({
   id: g.id, name: g.name, emoji: g.emoji, desc: g.desc, minPlayers: g.minPlayers, rounds: g.rounds,
   spicy: !!g.spicy, // יש גרסת 🌶️ 18+
+  mainSec: Math.round(g.mainMs / 1000), // הזמן של שלב התשובה העיקרי (לבחירת זמן)
 }));
+// אפשרויות זמן לסיבוב: מכפיל לשלבי התשובה (לא לשלבי התוצאות)
+const TIME_OPTIONS = [0.5, 0.75, 1, 1.5, 2];
+const clampTime = t => (TIME_OPTIONS.includes(Number(t)) ? Number(t) : 1);
+const MAIN_PHASE_MIN_MS = 20_000; // טיימרים מהאורך הזה ומעלה הם שלבי תשובה, והם מושפעים מבחירת הזמן
+const LOBBY_GRACE_MS = 90_000;    // מי שהתנתק בלובי נשאר בחדר דקה וחצי, כדי שיוכל לחזור
+const AVATAR = { colors: 12, eyes: 7, mouths: 7, tops: 9 };
 const COUNTDOWN_MS = 3_600;        // הקפצה + 3, 2, 1
 const RANDOM_SPIN_MS = 1_600;      // "מכונת מזל" לפני משחק אקראי
 const clampRounds = (game, n) => {
@@ -82,9 +89,11 @@ function clearTimer(room) {
   room.deadline = null;
 }
 
+const phaseMs = (room, ms) => ms * SCALE * (ms >= MAIN_PHASE_MIN_MS ? room.timeMul || 1 : 1);
+
 function setTimer(room, ms, fn) {
   clearTimer(room);
-  const scaled = ms * SCALE;
+  const scaled = phaseMs(room, ms);
   room.deadline = Date.now() + scaled;
   room.timer = setTimeout(() => { room.timer = null; room.deadline = null; fn(); }, scaled);
 }
@@ -101,11 +110,13 @@ function api(room) {
     addScore: (id, n) => { const p = room.players.get(id); if (p) p.score += n; },
     // ניקוד לפי מהירות: מי שעונה מיד מקבל את כל הנקודות, מי שעונה ברגע האחרון – חצי
     speed: (base, since, ms, at = Date.now()) => {
-      const used = Math.min(1, Math.max(0, (at - since) / (ms * SCALE)));
+      const used = Math.min(1, Math.max(0, (at - since) / phaseMs(room, ms)));
       return Math.round((base * (1 - used / 2)) / 10) * 10;
     },
     // טיימר נוסף שלא מחליף את טיימר השלב (למשל רמזים בציור)
-    after: (ms, fn) => setTimeout(fn, ms * SCALE),
+    after: (ms, fn) => setTimeout(fn, ms * SCALE * (room.timeMul || 1)),
+    // חפיסה שמעדיפה פריטים שעוד לא הופיעו בחדר הזה (וגם במשחקים קודמים על אותו מסך)
+    deck: src => makeDeck(room, src),
     // אירוע מהיר לכולם (בלי לשלוח את כל המצב) – למשל קווי ציור
     emit: (event, data, exceptPlayerId) => {
       if (room.hostSocket) io.to(room.hostSocket).emit(event, data);
@@ -116,6 +127,51 @@ function api(room) {
   };
 }
 
+// ---------- בלי חזרות ----------
+// לכל פריט יש טביעה קצרה. המסך הראשי שומר את הטביעות של מה שכבר הופיע, וכך גם מחר הם יגיעו אחרונים
+const hashCache = new Map();
+function itemHash(item) {
+  const key = typeof item === 'string' ? item : JSON.stringify(item);
+  let h = hashCache.get(key);
+  if (!h) { h = crypto.createHash('sha1').update(key).digest('hex').slice(0, 10); hashCache.set(key, h); }
+  return h;
+}
+class Deck extends Array {
+  pop() {
+    const x = super.pop();
+    if (x !== undefined && this.room) markSeen(this.room, x);
+    return x;
+  }
+}
+function markSeen(room, item) {
+  const h = itemHash(item);
+  if (room.seen.has(h)) return;
+  room.seen.add(h);
+  if (room.hostSocket) io.to(room.hostSocket).emit('seen', h);
+}
+function makeDeck(room, src) {
+  const { shuffle } = require('./lib/util');
+  const fresh = [], old = [];
+  for (const x of src) (room.seen.has(itemHash(x)) ? old : fresh).push(x);
+  // מושכים מהסוף, אז מה שחדש נמצא בסוף
+  const d = Deck.from([...shuffle(old), ...shuffle(fresh)]);
+  d.room = room;
+  return d;
+}
+
+function newAvatar(room, keepColor) {
+  const r = n => Math.floor(Math.random() * n);
+  const used = new Set([...room.players.values()].map(p => p.avatar?.c));
+  let c = keepColor;
+  if (c == null) {
+    const free = [...Array(AVATAR.colors).keys()].filter(i => !used.has(i));
+    c = free.length ? free[r(free.length)] : r(AVATAR.colors);
+  }
+  return { c, e: r(AVATAR.eyes), m: r(AVATAR.mouths), t: r(AVATAR.tops), b: r(3) };
+}
+
+const visible = room => [...room.players.values()].filter(p => !p.kicked);
+
 function view(room, player) {
   const v = {
     code: room.code,
@@ -123,15 +179,17 @@ function view(room, player) {
     gameId: room.gameId,
     rounds: room.rounds,
     spicy: !!room.spicy,
+    timeMul: room.timeMul || 1,
+    timeOptions: TIME_OPTIONS,
     games: GAME_LIST,
     focus: room.focus || 0,
     countdown: room.countdown || null,
     vipId: room.vipId,
     remainingMs: room.deadline ? Math.max(0, room.deadline - Date.now()) : null,
-    players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, score: p.score, connected: p.connected })),
+    players: visible(room).map(p => ({ id: p.id, name: p.name, score: p.score, connected: p.connected, avatar: p.avatar })),
   };
   if (room.phase === 'playing' && room.g) v.g = GAMES[room.gameId].view(room, player || null);
-  if (player) v.me = { id: player.id, name: player.name, score: player.score, isVip: room.vipId === player.id };
+  if (player) v.me = { id: player.id, name: player.name, score: player.score, isVip: room.vipId === player.id, avatar: player.avatar };
   return v;
 }
 
@@ -143,11 +201,12 @@ function broadcast(room) {
   }
 }
 
-function startGame(room, gameId, rounds, spicy) {
+function startGame(room, gameId, rounds, spicy, time = 1) {
   const game = GAMES[gameId];
   room.gameId = gameId;
   room.rounds = rounds;
   room.spicy = spicy;
+  room.timeMul = time;
   room.phase = 'playing';
   room.countdown = null;
   for (const p of room.players.values()) p.score = 0;
@@ -155,13 +214,14 @@ function startGame(room, gameId, rounds, spicy) {
 }
 
 // ספירה לאחור לפני המשחק (ואם נבחר "אקראי" – קודם סיבוב מכונת מזל)
-function countdown(room, gameId, rounds, random, spicy = false) {
+function countdown(room, gameId, rounds, random, spicy = false, time = 1) {
   const total = COUNTDOWN_MS + (random ? RANDOM_SPIN_MS : 0);
   room.phase = 'countdown';
   room.gameId = gameId;
   room.g = null;
-  room.countdown = { gameId, rounds, random, spicy, totalMs: total * SCALE, spinMs: random ? RANDOM_SPIN_MS * SCALE : 0 };
-  setTimer(room, total, () => startGame(room, gameId, rounds, spicy));
+  room.timeMul = 1; // הספירה עצמה לא מושפעת
+  room.countdown = { gameId, rounds, random, spicy, time, totalMs: total * SCALE, spinMs: random ? RANDOM_SPIN_MS * SCALE : 0 };
+  setTimer(room, total, () => startGame(room, gameId, rounds, spicy, time));
   broadcast(room);
 }
 
@@ -172,10 +232,14 @@ function backToMenu(room) {
   room.g = null;
   room.countdown = null;
   room.spicy = false;
+  room.timeMul = 1;
   for (const p of room.players.values()) p.score = 0;
-  // מי שהתנתק במהלך המשחק יוצא מהחדר
-  for (const [id, p] of room.players) if (!p.connected) room.players.delete(id);
-  if (!room.players.has(room.vipId)) room.vipId = connectedPlayers(room)[0]?.id || null;
+  // מי שהועף יוצא. מי שהתנתק מקבל עוד דקה וחצי לחזור
+  for (const [id, p] of room.players) {
+    if (p.kicked) room.players.delete(id);
+    else if (!p.connected) p.leftAt = Date.now();
+  }
+  if (!room.players.get(room.vipId)?.connected) room.vipId = connectedPlayers(room)[0]?.id || null;
   broadcast(room);
 }
 
@@ -189,11 +253,12 @@ io.on('connection', socket => {
   };
   const reply = (ack, payload) => { if (typeof ack === 'function') ack(payload); };
 
-  socket.on('host:create', (_, ack) => {
+  socket.on('host:create', ({ seen } = {}, ack) => {
     const code = makeCode();
     const room = {
       code, hostSocket: socket.id, players: new Map(), vipId: null,
-      phase: 'lobby', gameId: null, g: null,
+      phase: 'lobby', gameId: null, g: null, timeMul: 1, banned: new Set(), bannedNames: new Set(),
+      seen: new Set(Array.isArray(seen) ? seen.slice(-6000).map(String) : []),
       timer: null, deadline: null, lastActive: Date.now(),
     };
     rooms.set(code, room);
@@ -214,21 +279,33 @@ io.on('connection', socket => {
   socket.on('player:join', ({ code, name, playerId } = {}, ack) => {
     const room = rooms.get(String(code || '').trim());
     if (!room) return reply(ack, { ok: false, error: 'לא מצאנו חדר עם הקוד הזה' });
+    if (playerId && room.banned.has(playerId)) return reply(ack, { ok: false, kicked: true, error: 'הוצאת מהחדר הזה 🚪' });
 
-    // חזרה של שחקן קיים (רענון דף / ניתוק)
-    if (playerId && room.players.has(playerId)) {
-      const p = room.players.get(playerId);
+    const reclaim = p => {
+      // אם השחקן פתוח גם בטלפון אחר, הישן מתנתק
+      if (p.socketId && p.socketId !== socket.id) {
+        const old = io.sockets.sockets.get(p.socketId);
+        if (old) { old.data = {}; old.emit('replaced'); }
+      }
       p.socketId = socket.id;
       p.connected = true;
-      if (!room.vipId) room.vipId = p.id;
-      socket.data = { role: 'player', code: room.code, playerId };
-      reply(ack, { ok: true, playerId, code: room.code });
+      p.leftAt = null;
+      if (!room.vipId || !room.players.get(room.vipId)?.connected) room.vipId = p.id;
+      socket.data = { role: 'player', code: room.code, playerId: p.id };
+      reply(ack, { ok: true, playerId: p.id, code: room.code, back: true });
       broadcast(room);
-      return;
-    }
+      if (room.phase === 'playing' && room.g && GAMES[room.gameId].playerBack) GAMES[room.gameId].playerBack(room, api(room), p);
+    };
+
+    // חזרה של שחקן קיים (רענון דף / ניתוק)
+    if (playerId && room.players.get(playerId) && !room.players.get(playerId).kicked) return reclaim(room.players.get(playerId));
 
     const clean = String(name || '').trim().slice(0, 12);
     if (!clean) return reply(ack, { ok: false, error: 'צריך לכתוב שם' });
+    // חזרה עם אותו שם (למשל מדפדפן אחר) – מקבלים בחזרה את השחקן והניקוד
+    const same = [...room.players.values()].find(p => normalize(p.name) === normalize(clean));
+    if ((same && same.kicked) || room.bannedNames.has(normalize(clean))) return reply(ack, { ok: false, error: 'השם הזה הוצא מהחדר 🚪' });
+    if (same && !same.connected) return reclaim(same);
     if (room.phase !== 'lobby') return reply(ack, { ok: false, error: 'יש משחק באמצע – חכו שייגמר' });
     if (room.players.size >= MAX_PLAYERS) return reply(ack, { ok: false, error: `החדר מלא (${MAX_PLAYERS} שחקנים)` });
     if ([...room.players.values()].some(p => normalize(p.name) === normalize(clean))) {
@@ -236,7 +313,7 @@ io.on('connection', socket => {
     }
 
     const id = crypto.randomUUID();
-    room.players.set(id, { id, name: clean, score: 0, socketId: socket.id, connected: true });
+    room.players.set(id, { id, name: clean, score: 0, socketId: socket.id, connected: true, avatar: newAvatar(room) });
     if (!room.vipId) room.vipId = id;
     socket.data = { role: 'player', code: room.code, playerId: id };
     reply(ack, { ok: true, playerId: id, code: room.code });
@@ -254,7 +331,7 @@ io.on('connection', socket => {
   });
 
   // ה-VIP מתחיל משחק (מהתפריט, או "שוב" בסוף משחק). gameId יכול להיות 'random'
-  socket.on('vip:start', ({ gameId, rounds, spicy } = {}, ack) => {
+  socket.on('vip:start', ({ gameId, rounds, spicy, time } = {}, ack) => {
     const { room, player } = ctx();
     if (!room || !player) return reply(ack, { ok: false });
     if (room.vipId !== player.id) return reply(ack, { ok: false, error: 'רק ה-VIP 👑 בוחר משחק' });
@@ -274,7 +351,48 @@ io.on('connection', socket => {
     }
     reply(ack, { ok: true });
     // 🌶️ רק במשחקים שיש להם גרסה כזאת, ולא במשחק אקראי
-    countdown(room, gameId, clampRounds(game, random ? undefined : rounds), random, !random && !!game.spicy && spicy === true);
+    countdown(room, gameId, clampRounds(game, random ? undefined : rounds), random, !random && !!game.spicy && spicy === true, random ? 1 : clampTime(time));
+  });
+
+  // ה-VIP מוציא שחקן מהחדר. השחקן לא יכול לחזור לאותו חדר
+  socket.on('vip:kick', ({ playerId } = {}, ack) => {
+    const { room, player } = ctx();
+    if (!room || !player || room.vipId !== player.id) return reply(ack, { ok: false });
+    const target = room.players.get(playerId);
+    if (!target || target.kicked) return reply(ack, { ok: false });
+    if (target.id === player.id) return reply(ack, { ok: false, error: 'אי אפשר להוציא את עצמך' });
+    room.banned.add(target.id);
+    room.bannedNames.add(normalize(target.name));
+    if (target.socketId) {
+      const s = io.sockets.sockets.get(target.socketId);
+      if (s) { s.data = {}; s.emit('kicked'); }
+    }
+    target.connected = false;
+    target.socketId = null;
+    if (room.phase === 'lobby' || room.phase === 'countdown') room.players.delete(target.id);
+    else target.kicked = true; // באמצע משחק נשאר בצד עד סוף המשחק, כדי לא לשבור את הסיבוב
+    reply(ack, { ok: true });
+    broadcast(room);
+    if (room.phase === 'playing' && room.g) GAMES[room.gameId].playerLeft(room, api(room));
+  });
+
+  // שחקן מגריל לעצמו אוואטאר חדש (בלובי)
+  socket.on('player:avatar', (_, ack) => {
+    const { room, player } = ctx();
+    if (!room || !player) return reply(ack, { ok: false });
+    player.avatar = newAvatar(room, player.avatar?.c);
+    reply(ack, { ok: true });
+    broadcast(room);
+  });
+  socket.on('player:color', (_, ack) => {
+    const { room, player } = ctx();
+    if (!room || !player) return reply(ack, { ok: false });
+    const used = new Set([...room.players.values()].filter(p => p !== player).map(p => p.avatar?.c));
+    let c = player.avatar.c;
+    for (let k = 1; k <= AVATAR.colors; k++) { const n = (player.avatar.c + k) % AVATAR.colors; if (!used.has(n)) { c = n; break; } }
+    player.avatar = { ...player.avatar, c };
+    reply(ack, { ok: true });
+    broadcast(room);
   });
 
   // ה-VIP מאפס את המשחק (מהטלפון) וכולם חוזרים למסך הבית
@@ -305,9 +423,9 @@ io.on('connection', socket => {
     if (!room) return;
     if (player && player.socketId === socket.id) {
       player.connected = false;
-      if (room.phase === 'lobby') room.players.delete(player.id);
+      player.leftAt = Date.now();
       if (room.vipId === player.id || !room.players.has(room.vipId)) {
-        room.vipId = connectedPlayers(room)[0]?.id || (room.phase === 'lobby' ? null : room.vipId);
+        room.vipId = connectedPlayers(room)[0]?.id || room.vipId;
       }
       broadcast(room);
       if (room.phase === 'playing' && room.g) GAMES[room.gameId].playerLeft(room, api(room));
@@ -316,6 +434,21 @@ io.on('connection', socket => {
     }
   });
 });
+
+// בלובי: מי שהתנתק ולא חזר תוך דקה וחצי יוצא מהחדר
+setInterval(() => {
+  for (const room of rooms.values()) {
+    if (room.phase !== 'lobby') continue;
+    let changed = false;
+    for (const [id, p] of room.players) {
+      if (!p.connected && p.leftAt && Date.now() - p.leftAt > LOBBY_GRACE_MS) { room.players.delete(id); changed = true; }
+    }
+    if (changed) {
+      if (!room.players.get(room.vipId)?.connected) room.vipId = connectedPlayers(room)[0]?.id || null;
+      broadcast(room);
+    }
+  }
+}, 5_000).unref();
 
 // ניקוי חדרים נטושים (שעתיים בלי פעילות)
 setInterval(() => {

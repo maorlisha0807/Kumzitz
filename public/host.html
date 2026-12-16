@@ -101,7 +101,7 @@
 
     /* לובי בסגנון נטפליקס – קרוסלה תלת-ממדית */
     .lobby-top { display: flex; align-items: center; justify-content: center; gap: 5vw; }
-    .nf-row { width: 100vw; margin: 0 -4vw; overflow: hidden; padding: 4vh 0; perspective: 1400px; }
+    .nf-row { width: 100vw; margin: 0 -4vw; overflow: hidden; padding: 2.5vh 0; perspective: 1400px; }
     .nf-track { display: flex; gap: 1.2vw; width: max-content; transition: transform .7s cubic-bezier(.22, 1, .36, 1); will-change: transform; transform-style: preserve-3d; }
     .nf-tile { flex: 0 0 25vw; height: 38vh; border-radius: 2.6vh; position: relative; overflow: hidden; text-align: right;
       background: linear-gradient(145deg, var(--c1), var(--c2)); display: flex; flex-direction: column; justify-content: flex-end;
@@ -164,7 +164,21 @@
     .board { width: min(800px, 80vw); display: grid; gap: 1.4vh; }
     .row { display: flex; justify-content: space-between; background: var(--card); padding: 1.6vh 3vh; border-radius: var(--radius); font-size: 3.2vh; font-weight: 800; }
     .row:first-child { background: var(--sun); color: #1b1035; }
-    .winner { font-size: 9vh; margin: 0; }
+    .winner { font-size: 9vh; margin: 0; display: flex; align-items: center; gap: 2vw; }
+    .winner .av { width: 14vh; height: 14vh; }
+
+    /* אוואטארים */
+    .chip { display: inline-flex; align-items: center; gap: .6vw; }
+    .chip .av { width: 3.6vh; height: 3.6vh; margin: -.6vh 0; }
+    .roster { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6vh 2.4vw; }
+    .pl { display: grid; justify-items: center; gap: .3vh; font-weight: 800; font-size: 2.3vh; animation: plIn .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+    .pl .av { width: 8vh; height: 8vh; filter: drop-shadow(0 .8vh 0 rgba(0, 0, 0, .25)); animation: bob 2.4s ease-in-out infinite; }
+    .pl:nth-child(2n) .av { animation-delay: -.8s; } .pl:nth-child(3n) .av { animation-delay: -1.6s; }
+    .pl.off { opacity: .35; } .pl.vip span::after { content: ' 👑'; }
+    @keyframes plIn { from { transform: scale(0) rotate(-20deg); opacity: 0; } }
+    @keyframes bob { 50% { transform: translateY(-.8vh) rotate(3deg); } }
+    .row .who { display: inline-flex; align-items: center; gap: 1vw; }
+    .row .av { width: 4.6vh; height: 4.6vh; margin: -.8vh 0; }
   </style>
 </head>
 <body>
@@ -179,9 +193,11 @@
   <script src="/games/spy.js"></script>
   <script src="/games/twotruths.js"></script>
   <script src="/games/scale.js"></script>
+  <script src="/games/oneword.js"></script>
   <script src="/sound.js"></script>
   <script src="/board.js"></script>
   <script src="/catalog.js"></script>
+  <script src="/avatar.js"></script>
   <button id="snd" class="snd pulse">🔈 לחצו כאן להפעלת סאונד</button>
   <script>
     const socket = io();
@@ -198,7 +214,16 @@
       return (local && lanBase) ? lanBase : location.origin;
     }
 
-    function createRoom() { socket.emit('host:create', {}, res => sessionStorage.setItem('hostCode', res.code)); }
+    // מה כבר הופיע על המסך הזה (גם בערבים קודמים), כדי שהשאלות לא יחזרו
+    const SEEN_KEY = 'kumzitz-seen';
+    const loadSeen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch { return []; } };
+    let seenList = loadSeen();
+    socket.on('seen', h => {
+      seenList.push(h);
+      if (seenList.length > 6000) seenList = seenList.slice(-6000);
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify(seenList)); } catch {}
+    });
+    function createRoom() { socket.emit('host:create', { seen: seenList }, res => sessionStorage.setItem('hostCode', res.code)); }
     socket.on('connect', () => {
       const saved = sessionStorage.getItem('hostCode');
       if (saved) socket.emit('host:resume', { code: saved }, res => { if (!res.ok) createRoom(); });
@@ -253,7 +278,7 @@
       chips(doneIds) {
         const done = new Set(doneIds || []);
         return `<div class="chips">${state.players.map(p =>
-          `<span class="chip ${done.has(p.id) ? 'done' : ''} ${p.connected ? '' : 'off'} ${p.id === state.vipId ? 'vip' : ''}">${esc(p.name)}${done.has(p.id) ? ' ✓' : ''}</span>`
+          `<span class="chip ${done.has(p.id) ? 'done' : ''} ${p.connected ? '' : 'off'} ${p.id === state.vipId ? 'vip' : ''}">${avatarSvg(p.avatar)}${esc(p.name)}${done.has(p.id) ? ' ✓' : ''}</span>`
         ).join('') || '<span class="muted">עוד אין שחקנים…</span>'}</div>`;
       },
       roundTag(g) {
@@ -265,7 +290,7 @@
     function scoreboard() {
       const rows = [...state.players].sort((a, b) => b.score - a.score);
       return `<div class="board">${rows.map((p, i) =>
-        `<div class="row pop" style="animation-delay:${i * 0.12}s"><span>${i + 1}. ${esc(p.name)}</span><span>${p.score.toLocaleString('he-IL')}</span></div>`
+        `<div class="row pop" style="animation-delay:${i * 0.12}s"><span class="who">${i + 1}. ${avatarSvg(p.avatar)} ${esc(p.name)}</span><span>${p.score.toLocaleString('he-IL')}</span></div>`
       ).join('')}</div>`;
     }
 
@@ -287,7 +312,7 @@
           </div>
         </div>
         <div class="nf-row"><div class="nf-track">${tileList(s.games).map(g => tileHtml(g, count, esc)).join('')}</div></div>
-        ${ctx.chips([])}
+        <div class="roster">${s.players.map(p => `<div class="pl ${p.connected ? '' : 'off'} ${p.id === s.vipId ? 'vip' : ''}">${avatarSvg(p.avatar)}<span>${esc(p.name)}</span></div>`).join('') || '<span class="muted">עוד אין שחקנים…</span>'}</div>
         <div class="muted hint">${!s.players.length ? 'מחכים לשחקנים…' : `${esc(vip?.name)} 👑 בוחר/ת משחק מהטלפון`}</div>`;
     }
 
@@ -334,7 +359,7 @@
             <svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="88"/><circle class="prog" id="cdProg" cx="100" cy="100" r="88"/></svg>
             <div class="cd-num" id="cdNum"></div>
           </div>
-          <div class="cd-info" id="cdInfo">${c.random ? '🎲 מגרילים משחק…' : `${esc(g.rounds.label)}: ${c.rounds}${c.spicy ? ' · 🌶️ ספייסי 18+' : ''}`}</div>
+          <div class="cd-info" id="cdInfo">${c.random ? '🎲 מגרילים משחק…' : `${esc(g.rounds.label)}: ${c.rounds}${c.time && c.time !== 1 ? ` · ⏱️ ${Math.round(g.mainSec * c.time)} שנ׳` : ''}${c.spicy ? ' · 🌶️ ספייסי 18+' : ''}`}</div>
         </div>`;
     }
     // זום: הכרטיס שנבחר מתרחב לכל המסך
@@ -442,7 +467,7 @@
       else if (s.g.phase === 'scores') body = `<div class="question">הניקוד אחרי סיבוב ${s.g.round}</div>${scoreboard()}`;
       else if (s.g.phase === 'end') {
         const top = [...s.players].sort((a, b) => b.score - a.score)[0];
-        body = `<h1 class="winner pop">🏆 ${esc(top?.name || '')}</h1>
+        body = `<h1 class="winner pop">🏆 ${top ? avatarSvg(top.avatar) : ''} ${esc(top?.name || '')}</h1>
           <div class="question" style="font-size:4vh">ניצחון ב${esc(game.name)}!</div>
           ${scoreboard()}
           <div class="muted hint">👑 ה-VIP יכול לשחק שוב או לחזור לתפריט מהטלפון</div>`;

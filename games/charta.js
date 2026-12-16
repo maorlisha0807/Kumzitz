@@ -104,6 +104,7 @@ function check(room, api) {
 }
 
 module.exports = {
+  mainMs: WRITE_MS,
   id: 'charta',
   name: 'חארטה',
   emoji: '🤥',
@@ -113,7 +114,7 @@ module.exports = {
   spicy: true,
 
   start(room, api, opts) {
-    room.g = { phase: null, round: 0, total: opts.rounds, choiceAt: new Map(), deck: shuffle(opts.spicy ? SPICY : QUESTIONS), lies: new Map(), choices: new Map(), options: [], gains: new Map() };
+    room.g = { phase: null, round: 0, total: opts.rounds, choiceAt: new Map(), deck: api.deck(opts.spicy ? SPICY : QUESTIONS), lies: new Map(), choices: new Map(), options: [], gains: new Map() };
     nextRound(room, api);
   },
 

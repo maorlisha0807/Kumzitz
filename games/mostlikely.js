@@ -18,7 +18,7 @@ function nextRound(room, api) {
     g.phase = 'end';
     return api.broadcast();
   }
-  if (!g.deck.length) g.deck = shuffle(g.src);
+  if (!g.deck.length) g.deck = api.deck(g.src);
   g.prompt = g.deck.pop();
   g.votes = new Map();
   g.voteAt = new Map();
@@ -73,6 +73,7 @@ function check(room, api) {
 }
 
 module.exports = {
+  mainMs: VOTE_MS,
   id: 'mostlikely',
   name: 'מי מאיתנו?',
   emoji: '👉',
@@ -83,7 +84,7 @@ module.exports = {
 
   start(room, api, opts) {
     const src = opts.spicy ? SPICY : PROMPTS;
-    room.g = { phase: null, round: 0, total: opts.rounds, voteAt: new Map(), src, deck: shuffle(src), votes: new Map(), gains: new Map(), result: null };
+    room.g = { phase: null, round: 0, total: opts.rounds, voteAt: new Map(), src, deck: api.deck(src), votes: new Map(), gains: new Map(), result: null };
     nextRound(room, api);
   },
 

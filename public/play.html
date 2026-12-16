@@ -9,7 +9,8 @@
   <style>
     #app { min-height: 100vh; padding: 20px 18px 40px; display: flex; flex-direction: column; gap: 18px; max-width: 520px; margin: 0 auto; }
     .top { display: flex; justify-content: space-between; align-items: center; }
-    .top .logo { font-size: 1.4rem; }
+    .top .logo { font-size: 1.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .top .me { white-space: nowrap; }
     .me { background: var(--card); border-radius: 999px; padding: 6px 14px; font-weight: 600; }
     .center { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; text-align: center; }
     .big { font-size: 1.5rem; font-weight: 800; line-height: 1.35; }
@@ -96,6 +97,30 @@
     .bounce { animation: bounceIn .9s cubic-bezier(.2, 1.4, .4, 1) both; }
     @keyframes bounceIn { 0% { transform: scale(.2); opacity: 0; } 55% { transform: scale(1.12); opacity: 1; } 75% { transform: scale(.96); } 100% { transform: scale(1); } }
     @keyframes numPop { 0% { transform: scale(2.6); opacity: 0; } 40% { transform: scale(.9); opacity: 1; } 100% { transform: scale(1); } }
+    /* אוואטארים */
+    .me { display: inline-flex; align-items: center; gap: 6px; }
+    .me .av { width: 26px; height: 26px; margin: -4px 0; }
+    .myav { display: grid; justify-items: center; gap: 10px; }
+    .myav .av { width: 150px; height: 150px; filter: drop-shadow(0 8px 0 rgba(0, 0, 0, .25)); animation: bob 2.4s ease-in-out infinite; }
+    .myav .av.pop { animation: avPop .5s cubic-bezier(.2, 1.6, .4, 1), bob 2.4s .5s ease-in-out infinite; }
+    @keyframes avPop { from { transform: scale(.3) rotate(-25deg); } }
+    @keyframes bob { 50% { transform: translateY(-6px) rotate(3deg); } }
+    .row2 { display: flex; gap: 10px; justify-content: center; }
+    .row2 button { padding: 10px 16px; font-size: 1rem; }
+    .others { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: center; }
+    .others .av { width: 38px; height: 38px; }
+    .others .off { opacity: .35; }
+    .plist { display: grid; gap: 8px; max-height: 52vh; overflow-y: auto; text-align: right; }
+    .prow { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 16px; padding: 8px 12px; }
+    .prow .av { width: 40px; height: 40px; flex: none; }
+    .prow .nm { flex: 1; font-weight: 700; }
+    .prow .nm small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; }
+    .prow button { padding: 8px 12px; font-size: .9rem; flex: none; box-shadow: none; }
+    .prow button.warn { background: var(--rose); color: #fff; }
+    .offline { position: fixed; top: 0; left: 0; right: 0; z-index: 40; background: var(--rose); color: #fff; text-align: center; padding: 8px; font-weight: 700; }
+    .tsteps { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+    .tsteps button { padding: 8px 10px; font-size: .95rem; box-shadow: none; background: var(--card); min-width: 58px; }
+    .tsteps button.on { background: var(--sun); color: #1b1035; }
     #code { direction: ltr; text-align: center; letter-spacing: 8px; font-size: 1.8rem; font-weight: 800; }
   </style>
 </head>
@@ -110,6 +135,8 @@
       <button id="homeNo" class="secondary">ביטול</button>
     </div>
   </div>
+  <div id="playersSheet" class="sheet" hidden><div class="sheet-card" id="playersCard"></div></div>
+  <div id="offline" class="offline" hidden>📡 החיבור נפל, מתחברים מחדש…</div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script>window.GAMES_UI = {};</script>
@@ -120,6 +147,8 @@
   <script src="/games/spy.js"></script>
   <script src="/games/twotruths.js"></script>
   <script src="/games/scale.js"></script>
+  <script src="/games/oneword.js"></script>
+  <script src="/avatar.js"></script>
   <script src="/sound.js"></script>
   <script src="/board.js"></script>
   <script src="/catalog.js"></script>
@@ -136,6 +165,8 @@
 
     let state = null, receivedAt = 0, joined = false, lastKey = '', errorMsg = '';
     let pick = null, phoneFocus = 0, sentFocus = 0; // בחירת משחק בטלפון של ה-VIP
+    let lastAv = null;
+    const TIME_NAMES = { 0.5: '⚡ טורבו', 0.75: 'מהיר', 1: 'רגיל', 1.5: 'רגוע', 2: '🐢 בלי לחץ' };
     const homeSheet = document.getElementById('homeSheet');
     document.getElementById('homeNo').onclick = () => { homeSheet.hidden = true; };
     document.getElementById('homeYes').onclick = () => { homeSheet.hidden = true; send('vip:reset'); };
@@ -154,6 +185,7 @@
             <input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}">
             <div class="error">${esc(msg)}</div>
             <button type="submit">יאללה, נכנסים</button>
+            ${store.get('code') ? '<div class="muted" style="font-size:.9rem">יצאתם באמצע? הכניסו את אותו קוד ואותו שם, ותחזרו למשחק עם הניקוד 🔄</div>' : ''}
           </form>
         </div>`;
       document.getElementById('join').onsubmit = e => {
@@ -161,7 +193,7 @@
         const code = document.getElementById('code').value.trim();
         const nm = document.getElementById('name').value.trim();
         store.set('name', nm);
-        socket.emit('player:join', { code, name: nm }, res => {
+        socket.emit('player:join', { code, name: nm, playerId: store.get('playerId') || undefined }, res => {
           if (!res.ok) return showJoin(res.error);
           store.set('code', res.code); store.set('playerId', res.playerId);
           joined = true;
@@ -170,20 +202,67 @@
     }
 
     socket.on('connect', () => {
+      document.getElementById('offline').hidden = true;
       const code = store.get('code'), playerId = store.get('playerId');
       const urlCode = new URLSearchParams(location.search).get('code');
       if (code && playerId && (!urlCode || urlCode === code)) {
         socket.emit('player:join', { code, playerId }, res => {
           if (res.ok) joined = true;
-          else { store.del('playerId'); showJoin(); }
+          else { if (res.kicked) store.del('code'); store.del('playerId'); showJoin(res.kicked ? res.error : ''); }
         });
       } else if (!joined) showJoin();
     });
+
+    socket.on('disconnect', () => { if (joined) document.getElementById('offline').hidden = false; });
+    // ה-VIP הוציא אותי מהחדר
+    socket.on('kicked', () => {
+      store.del('playerId'); store.del('code');
+      state = null; homeSheet.hidden = true; playersSheet.hidden = true;
+      SFX.fx.buzz();
+      showJoin('הוצאת מהחדר 🚪');
+    });
+    // נכנסתי עם אותו שחקן ממכשיר אחר
+    socket.on('replaced', () => {
+      joined = false; state = null;
+      app.innerHTML = `<div class="center"><div class="emoji">📱</div><div class="big">המשחק נפתח במכשיר אחר</div>
+        <button id="takeBack">להמשיך לשחק כאן</button></div>`;
+      document.getElementById('takeBack').onclick = () => location.reload();
+    });
+    // נוחות: כשחוזרים לדפדפן אחרי שהמסך ננעל
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !socket.connected) socket.connect(); });
+
+    // ---------- רשימת שחקנים (ה-VIP יכול להוציא) ----------
+    const playersSheet = document.getElementById('playersSheet');
+    let kickArm = null;
+    playersSheet.onclick = e => { if (e.target === playersSheet) { playersSheet.hidden = true; kickArm = null; } };
+    function renderPlayers() {
+      if (playersSheet.hidden || !state || !state.me) return;
+      const s = state;
+      document.getElementById('playersCard').innerHTML = `
+        <div class="big">👥 השחקנים בחדר</div>
+        <div class="plist">${s.players.map(p => `<div class="prow">${avatarSvg(p.avatar)}
+          <div class="nm">${esc(p.name)}${p.id === s.vipId ? ' 👑' : ''}<small>${p.id === s.me.id ? 'זה/זאת את/ה' : p.connected ? 'מחובר/ת' : '📡 מנותק/ת, יכול/ה לחזור'}</small></div>
+          ${p.id === s.me.id ? '<button class="secondary" data-reroll>🎲 אוואטאר</button>'
+            : s.me.isVip ? `<button class="${kickArm === p.id ? 'warn' : 'secondary'}" data-kick="${p.id}">${kickArm === p.id ? 'בטוח? להוציא' : '🚪 הוצאה'}</button>` : ''}
+        </div>`).join('')}</div>
+        ${s.me.isVip ? '<div class="muted" style="font-size:.85rem">מי שמוצא לא יוכל לחזור לחדר הזה</div>' : ''}
+        <button class="secondary" data-close>סגירה</button>`;
+      const card = document.getElementById('playersCard');
+      card.querySelectorAll('[data-kick]').forEach(b => b.onclick = () => {
+        const id = b.dataset.kick;
+        if (kickArm !== id) { kickArm = id; SFX.fx.tap(); return renderPlayers(); }
+        kickArm = null;
+        send('vip:kick', { playerId: id });
+      });
+      card.querySelectorAll('[data-reroll]').forEach(b => b.onclick = () => { send('player:avatar'); SFX.fx.pop(); });
+      card.querySelector('[data-close]').onclick = () => { playersSheet.hidden = true; kickArm = null; };
+    }
 
     socket.on('state', s => {
       state = s; receivedAt = Date.now();
       if (s.g) Board.sync(s.g, !!s.g.isDrawer);
       render();
+      renderPlayers();
     });
     socket.on('draw:seg', seg => Board.applySeg(seg));
     socket.on('draw:clear', () => Board.clear());
@@ -221,10 +300,19 @@
         const tiles = tileList(s.games);
         if (!s.me.isVip) {
           const f = tiles[s.focus] || tiles[0];
-          return { key: ['lobby', false, count, s.focus].join('|'),
-            html: `<div class="center"><div class="big">את/ה בפנים! 🔥</div>
+          const av = JSON.stringify(s.me.avatar);
+          return { key: ['lobby', false, count, s.focus, av, JSON.stringify(s.players.map(p => [p.avatar, p.connected]))].join('|'),
+            html: `<div class="center" style="gap:12px"><div class="big">את/ה בפנים! 🔥</div>
+              <div class="myav">${avatarSvg(s.me.avatar, 150).replace('class="av"', `class="av ${av !== lastAv ? 'pop' : ''}"`)}
+                <div class="row2"><button class="secondary" data-reroll>🎲 אוואטאר אחר</button><button class="secondary" data-recolor>🎨 צבע</button></div></div>
+              <div class="others">${s.players.filter(p => p.id !== s.me.id).map(p => `<span class="${p.connected ? '' : 'off'}">${avatarSvg(p.avatar, 38)}</span>`).join('')}</div>
               <div class="muted">${vipName} 👑 בוחר/ת משחק…</div>
-              <div class="nf-mini">${tileHtml(f, count, esc, 'focused')}</div></div>` };
+              <div class="nf-mini">${tileHtml(f, count, esc, 'focused')}</div></div>`,
+            mount: () => {
+              lastAv = av;
+              app.querySelectorAll('[data-reroll]').forEach(b => b.onclick = () => { send('player:avatar'); SFX.fx.pop(); });
+              app.querySelectorAll('[data-recolor]').forEach(b => b.onclick = () => { send('player:color'); SFX.fx.tap(); });
+            } };
         }
         // ה-VIP: קרוסלה עם החלקה, ואחרי בחירה – כמה סיבובים
         let sheet = '';
@@ -239,6 +327,8 @@
               <span>${pick.rounds}</span>
               <button class="secondary" data-step="1" ${pick.rounds >= r.max ? 'disabled' : ''}>+</button>
             </div>
+            <div class="muted">⏱️ זמן לתשובה: <b style="color:var(--sun)">${Math.round(g.mainSec * (pick.time || 1))} שניות</b> (${TIME_NAMES[pick.time || 1]})</div>
+            <div class="tsteps">${s.timeOptions.map(t => `<button data-time="${t}" class="${(pick.time || 1) === t ? 'on' : ''}">${Math.round(g.mainSec * t)}</button>`).join('')}</div>
             ${g.spicy ? `<label class="spicy ${pick.spicy ? 'on' : ''}"><input type="checkbox" id="spicyBox" ${pick.spicy ? 'checked' : ''}>
               <span><b>🌶️ גרסה ספייסי</b><br><small>אני מאשר/ת שכל המשתתפים מעל גיל 18</small></span></label>` : ''}
             ${err}
@@ -263,7 +353,7 @@
       if (s.g.phase === 'end') {
         const place = rankOf(s);
         const vip = s.me.isVip
-          ? `<button data-start="${s.gameId}" data-rounds="${s.rounds}" data-spicy="${s.spicy ? 1 : ''}">שוב! 🔁</button><button class="secondary" data-menu>לתפריט המשחקים</button>`
+          ? `<button data-start="${s.gameId}" data-rounds="${s.rounds}" data-spicy="${s.spicy ? 1 : ''}" data-time="${s.timeMul || 1}">שוב! 🔁</button><button class="secondary" data-menu>לתפריט המשחקים</button>`
           : `<div class="muted">מחכים ש${vipName} 👑 יבחר/תבחר מה עכשיו</div>`;
         return { key: ['end', s.me.isVip, errorMsg].join('|'),
           html: `<div class="center" ${place === 1 ? 'data-sfx="fanfare"' : ''}><div class="emoji">${['🏆', '🥈', '🥉'][place - 1] || '🎭'}</div>
@@ -276,7 +366,7 @@
       if (!state || !state.me) return;
       const s = state;
       const { key, html, mount } = shell(s);
-      const meHtml = `${esc(s.me.name)}${s.me.isVip ? ' 👑' : ''} · ${s.me.score.toLocaleString('he-IL')}`;
+      const meHtml = `${avatarSvg(s.me.avatar, 26)}${esc(s.me.name)}${s.me.isVip ? ' 👑' : ''} · ${s.me.score.toLocaleString('he-IL')}`;
       // מרנדרים מחדש רק כשמשהו רלוונטי השתנה – כדי לא למחוק טקסט שהשחקן מקליד או ציור באמצע
       const fullKey = [s.phase, s.gameId, key].join('#');
       if (fullKey === lastKey) {
@@ -290,19 +380,23 @@
       const typedId = typed?.dataset.keep, typedVal = typed?.value;
 
       const game = s.games.find(g => g.id === s.gameId);
-      const title = s.phase === 'playing' && game ? `${game.emoji} ${esc(game.name)}${s.spicy ? ' 🌶️' : ''}` : 'קומ<span>זיץ</span>';
-      const home = s.me.isVip && s.phase !== 'lobby' ? '<button class="home-btn" id="homeBtn" aria-label="חזרה למסך הבית">🏠</button>' : '';
+      // ל-VIP יש שני כפתורים למעלה, אז מספיק האימוג'י של המשחק
+      const title = s.phase === 'playing' && game ? `${game.emoji}${s.me.isVip ? '' : ' ' + esc(game.name)}${s.spicy ? ' 🌶️' : ''}` : 'קומ<span>זיץ</span>';
+      const home = (s.me.isVip && s.phase !== 'lobby' ? '<button class="home-btn" id="homeBtn" aria-label="חזרה למסך הבית">🏠</button>' : '')
+        + (s.me.isVip ? '<button class="home-btn" id="plBtn" aria-label="שחקנים">👥</button>' : '');
       app.innerHTML = `<div class="top"><div class="logo">${title}</div>${home}
         <div class="me">${meHtml}</div></div>${html}`;
       const hb = document.getElementById('homeBtn');
       if (hb) hb.onclick = () => { homeSheet.hidden = false; SFX.fx.tap(); };
+      const pb = document.getElementById('plBtn');
+      if (pb) pb.onclick = () => { playersSheet.hidden = false; kickArm = null; SFX.fx.tap(); renderPlayers(); };
 
       const again = document.querySelector('input[data-keep]');
       if (again && typedVal && again.dataset.keep === typedId) again.value = typedVal;
       if (again) again.focus();
 
       // חיבור כפתורים וטפסים בצורה גנרית
-      app.querySelectorAll('[data-start]').forEach(b => b.onclick = () => send('vip:start', { gameId: b.dataset.start, rounds: Number(b.dataset.rounds) || undefined, spicy: !!b.dataset.spicy }));
+      app.querySelectorAll('[data-start]').forEach(b => b.onclick = () => send('vip:start', { gameId: b.dataset.start, rounds: Number(b.dataset.rounds) || undefined, spicy: !!b.dataset.spicy, time: Number(b.dataset.time) || 1 }));
       app.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => send('vip:menu'));
       app.querySelectorAll('button[data-act]').forEach(b => b.onclick = () => act(b.dataset.act, JSON.parse(b.dataset.payload || '{}')));
       app.querySelectorAll('form[data-act]').forEach(f => f.onsubmit = e => {
@@ -381,7 +475,8 @@
       const go = app.querySelector('[data-go]');
       const sb = app.querySelector('#spicyBox');
       if (sb) sb.onchange = () => { pick.spicy = sb.checked; SFX.fx.tap(); render(); };
-      if (go) go.onclick = () => send('vip:start', { gameId: pick.gameId, rounds: pick.rounds, spicy: !!pick.spicy });
+      app.querySelectorAll('[data-time]').forEach(b => b.onclick = () => { pick.time = Number(b.dataset.time); SFX.fx.tap(); render(); });
+      if (go) go.onclick = () => send('vip:start', { gameId: pick.gameId, rounds: pick.rounds, spicy: !!pick.spicy, time: pick.time || 1 });
       const cancel = app.querySelector('[data-cancel]');
       if (cancel) cancel.onclick = () => { pick = null; errorMsg = ''; render(); };
     }

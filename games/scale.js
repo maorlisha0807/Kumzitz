@@ -31,7 +31,7 @@ function nextRound(room, api) {
     if (api.player(id)?.connected) giver = id;
   }
   if (!giver) { g.phase = 'end'; return api.broadcast(); }
-  if (!g.deck.length) g.deck = shuffle(g.src);
+  if (!g.deck.length) g.deck = api.deck(g.src);
   g.giver = giver;
   g.target = 5 + Math.floor(Math.random() * 91);
   g.clue = null;
@@ -87,6 +87,7 @@ function check(room, api) {
 }
 
 module.exports = {
+  mainMs: CLUE_MS,
   id: 'scale',
   name: 'על הסקאלה',
   emoji: '📏',
@@ -100,7 +101,7 @@ module.exports = {
     const order = shuffle(api.active().map(p => p.id));
     const total = opts.rounds;
     const src = opts.spicy ? SPICY : PAIRS;
-    room.g = { phase: null, round: 0, total, order, src, deck: shuffle(src), guesses: new Map() };
+    room.g = { phase: null, round: 0, total, order, src, deck: api.deck(src), guesses: new Map() };
     nextRound(room, api);
   },
 

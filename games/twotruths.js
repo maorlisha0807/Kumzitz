@@ -81,6 +81,7 @@ function check(room, api) {
 }
 
 module.exports = {
+  mainMs: WRITE_MS,
   id: 'twotruths',
   name: 'שתי אמיתות ושקר',
   emoji: '🤞',
