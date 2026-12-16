@@ -89,6 +89,8 @@ function reveal(room, api, outcome, spyGuess = null) {
     tally: g.tally || [],
     accused: g.accused || [],
   };
+  if (outcome === 'spy-guessed' || outcome === 'caught-guessed') api.highlight(`המרגל/ת ${g.result.spyName} ניחש/ה שהמקום הוא "${g.location}" וניצח/ה את כולם 🕵️`, 2);
+  else if (!outcome.startsWith('caught')) api.highlight(`המרגל/ת ${g.result.spyName} ברח/ה בלי שאף אחד שם לב 🕵️`, 1.6);
   g.phase = 'reveal';
   api.timer(REVEAL_MS, () => {
     if (g.round < g.total) {

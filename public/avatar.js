@@ -59,6 +59,12 @@
     `<path d="M50 14 V2" stroke="#2a8a3a" stroke-width="3" stroke-linecap="round"/><path d="M50 4 Q38 -6 32 4 Q42 10 50 4 Z M50 4 Q62 -6 68 4 Q58 10 50 4 Z" fill="#5cd65c" stroke="${INK}" stroke-width="2"/>`,
     // הילה
     `<ellipse cx="50" cy="2" rx="22" ry="6" fill="none" stroke="#ffd84a" stroke-width="5"/>`,
+    // ⭐ מיוחד (ניצחון אחד): זר דפנה
+    `<g fill="#5cd65c" stroke="${INK}" stroke-width="1.8"><ellipse cx="22" cy="20" rx="7" ry="4" transform="rotate(-50 22 20)"/><ellipse cx="30" cy="11" rx="7" ry="4" transform="rotate(-25 30 11)"/><ellipse cx="40" cy="6" rx="7" ry="4" transform="rotate(-8 40 6)"/><ellipse cx="78" cy="20" rx="7" ry="4" transform="rotate(50 78 20)"/><ellipse cx="70" cy="11" rx="7" ry="4" transform="rotate(25 70 11)"/><ellipse cx="60" cy="6" rx="7" ry="4" transform="rotate(8 60 6)"/></g><circle cx="50" cy="5" r="4" fill="#ffd84a" stroke="${INK}" stroke-width="1.8"/>`,
+    // ⭐ מיוחד (3 ניצחונות): כוכב זהב
+    `<path d="M50 -12 L56 2 L71 3 L59 12 L63 27 L50 19 L37 27 L41 12 L29 3 L44 2 Z" fill="#ffd84a" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M45 6 L48 3" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`,
+    // ⭐ מיוחד (5 ניצחונות): גביע
+    `<path d="M36 -8 H64 V4 Q64 18 50 20 Q36 18 36 4 Z" fill="#ffd84a" stroke="${INK}" stroke-width="2.5"/><path d="M36 -4 Q26 -4 28 4 Q30 10 37 10 M64 -4 Q74 -4 72 4 Q70 10 63 10" fill="none" stroke="${INK}" stroke-width="2.5"/><rect x="44" y="20" width="12" height="5" fill="#ffb627" stroke="${INK}" stroke-width="2"/><path d="M44 -3 L46 8" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`,
   ];
 
   let uid = 0;
@@ -66,7 +72,7 @@
     if (!a) a = { c: 0, e: 0, m: 0, t: 0, b: 0 };
     const [c1, c2] = COLORS[a.c % COLORS.length];
     const id = 'av' + (++uid);
-    return `<svg class="av" width="${size}" height="${size}" viewBox="0 -12 100 106" aria-hidden="true">
+    return `<svg xmlns="http://www.w3.org/2000/svg" class="av" width="${size}" height="${size}" viewBox="0 -12 100 106" aria-hidden="true">
       <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>
       <path d="${BODIES[a.b % BODIES.length]}" fill="url(#${id})" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
       <ellipse cx="38" cy="26" rx="12" ry="6" fill="#fff" opacity=".25"/>

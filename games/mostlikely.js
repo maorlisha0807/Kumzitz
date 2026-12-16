@@ -1,5 +1,5 @@
 // מי מאיתנו? – כולם מצביעים מי הכי סביר ש...; מי שהצביע כמו הרוב מקבל נקודות
-const { shuffle } = require('../lib/util');
+const { shuffle, mixCustom } = require('../lib/util');
 const PROMPTS = require('../data/mostlikely.json');
 const SPICY = require('../data/mostlikely_spicy.json'); // מצב 🌶️ 18+
 
@@ -55,6 +55,7 @@ function toResult(room, api) {
       .sort((a, b) => b.count - a.count),
   };
   g.gains = gains;
+  if (winners.length === 1 && max >= 2) api.highlight(`הכי סביר ש${g.prompt}: ${api.name(winners[0])} (${max} קולות)`, max * 0.8);
   g.phase = 'result';
   api.timer(RESULT_MS, () => {
     if (g.round % 4 === 0 && g.round < g.total) {
@@ -81,10 +82,16 @@ module.exports = {
   minPlayers: 3,
   rounds: { min: 4, max: 15, def: 8, label: 'שאלות' },
   spicy: true,
+  custom: { count: 2, title: 'כתבו שאלות "מי הכי סביר ש..." משלכם', prefix: 'מי הכי סביר ש...', placeholder: 'למשל: יתאהב בברמן בחתונה של עצמו', hint: 'רק את ההמשך. ככל שזה יותר על החבר\'ה, יותר מצחיק' },
 
   start(room, api, opts) {
-    const src = opts.spicy ? SPICY : PROMPTS;
-    room.g = { phase: null, round: 0, total: opts.rounds, voteAt: new Map(), src, deck: api.deck(src), votes: new Map(), gains: new Map(), result: null };
+    const src = opts.pack || (opts.spicy ? SPICY : PROMPTS);
+    // מנקים את "מי הכי סביר ש" אם מישהו כתב גם אותו
+    const custom = (opts.custom || []).map(c => ({ ...c, text: c.text.replace(/^מי\s+(מאיתנו\s+)?(הכי\s+)?סביר(ה)?\s*ש/, '').replace(/[?？]+$/, '').trim() })).filter(c => c.text);
+    const deck = api.deck(src);
+    mixCustom(deck, custom.map(c => c.text), opts.rounds);
+    room.g = { phase: null, round: 0, total: opts.rounds, voteAt: new Map(), src, deck, votes: new Map(), gains: new Map(), result: null,
+      authors: new Map(custom.map(c => [c.text, c.name])) };
     nextRound(room, api);
   },
 
@@ -105,7 +112,7 @@ module.exports = {
   view(room, player) {
     const g = room.g;
     const v = { phase: g.phase, round: g.round, totalRounds: g.total, multiplier: mult(g), done: [] };
-    if (['voting', 'result'].includes(g.phase)) v.prompt = g.prompt;
+    if (['voting', 'result'].includes(g.phase)) { v.prompt = g.prompt; v.by = g.authors.get(g.prompt) || null; }
     if (g.phase === 'voting') {
       v.done = [...g.votes.keys()];
       if (player) {

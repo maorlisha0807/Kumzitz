@@ -1,5 +1,5 @@
 // פאנץ' – כל שאלה מגיעה לשני שחקנים, שניהם עונים, וכל השאר מצביעים מי יותר מצחיק
-const { shuffle } = require('../lib/util');
+const { shuffle, mixCustom } = require('../lib/util');
 const PROMPTS = require('../data/punch.json');
 const SPICY = require('../data/punch_spicy.json'); // מצב 🌶️ 18+
 
@@ -32,6 +32,14 @@ function nextRound(room, api) {
   g.matchups = ids.map((id, i) => ({
     prompt: drawPrompt(g, api), a: id, b: ids[(i + 1) % n], ansA: null, ansB: null, votes: new Map(),
   }));
+  // מי שכתב שאלה לא עונה עליה בעצמו (מחליפים עם התמודדות אחרת)
+  for (const mu of g.matchups) {
+    const au = g.authors.get(mu.prompt)?.by;
+    if (!au || (au !== mu.a && au !== mu.b)) continue;
+    const other = g.matchups.find(o => o !== mu && o.a !== au && o.b !== au
+      && ![o.a, o.b].includes(g.authors.get(o.prompt)?.by ?? '-') );
+    if (other) [mu.prompt, other.prompt] = [other.prompt, mu.prompt];
+  }
   g.m = -1;
   g.result = null;
   g.phase = 'writing';
@@ -78,6 +86,11 @@ function toResult(room, api) {
   api.addScore(mu.a, ptsA);
   api.addScore(mu.b, ptsB);
   g.result = { votesA, votesB, ptsA, ptsB, punch, nameA: api.name(mu.a), nameB: api.name(mu.b) };
+  const best = votesA.length >= votesB.length ? ['a', votesA.length] : ['b', votesB.length];
+  if (best[1] > 0) {
+    const ans = best[0] === 'a' ? mu.ansA : mu.ansB, who = best[0] === 'a' ? g.result.nameA : g.result.nameB;
+    api.highlight(`"${mu.prompt}" ← "${ans}" (${who})`, best[1] + (punch ? 2 : 0));
+  }
   g.phase = 'result';
   api.timer(RESULT_MS, () => startVoting(room, api, g.m + 1));
   api.broadcast();
@@ -107,10 +120,15 @@ module.exports = {
   minPlayers: 3,
   rounds: { min: 1, max: 4, def: 2, label: 'סיבובים' },
   spicy: true,
+  custom: { count: 2, title: 'כתבו שאלות מצחיקות משלכם', placeholder: 'למשל: התירוץ הכי גרוע של רון לאיחור', hint: 'אפשר על החבר\'ה, על בדיחות פנימיות, על מה שבא לכם' },
 
   start(room, api, opts) {
-    const src = opts.spicy ? SPICY : PROMPTS;
-    room.g = { phase: null, round: 0, total: opts.rounds, src, deck: api.deck(src), matchups: [], m: -1, result: null };
+    const src = opts.pack || (opts.spicy ? SPICY : PROMPTS);
+    const custom = opts.custom || [];
+    const deck = api.deck(src);
+    mixCustom(deck, custom.map(c => c.text), api.active().length * opts.rounds);
+    room.g = { phase: null, round: 0, total: opts.rounds, src, deck, matchups: [], m: -1, result: null,
+      authors: new Map(custom.map(c => [c.text, { by: c.by, name: c.name }])) };
     nextRound(room, api);
   },
 
@@ -148,11 +166,11 @@ module.exports = {
     const v = { phase: g.phase, round: g.round, totalRounds: g.total, multiplier: mult(g), done: [] };
     if (g.phase === 'writing') {
       v.done = [...room.players.keys()].filter(id => !todo(g, id).length);
-      if (player) v.myTodo = todo(g, player.id).map(({ mu, mi }) => ({ mi, prompt: mu.prompt }));
+      if (player) v.myTodo = todo(g, player.id).map(({ mu, mi }) => ({ mi, prompt: mu.prompt, by: g.authors.get(mu.prompt)?.name || null }));
     }
     if (['voting', 'result'].includes(g.phase)) {
       const mu = g.matchups[g.m];
-      v.matchup = { index: g.m + 1, total: g.matchups.length, prompt: mu.prompt, a: mu.ansA, b: mu.ansB };
+      v.matchup = { index: g.m + 1, total: g.matchups.length, prompt: mu.prompt, a: mu.ansA, b: mu.ansB, by: g.authors.get(mu.prompt)?.name || null };
       if (g.phase === 'voting') {
         v.done = [...mu.votes.keys()];
         if (player) {

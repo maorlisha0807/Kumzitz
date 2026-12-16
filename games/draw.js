@@ -63,6 +63,7 @@ function nextTurn(room, api) {
 function endTurn(room, api) {
   const g = room.g;
   clearHints(g);
+  if (g.guessed.length) api.highlight(`${api.name(g.guessed[0].id)} זיהה/תה ראשון/ה את הציור של ${api.name(g.drawer)}: "${g.word}"`, 0.8);
   g.phase = 'reveal';
   api.timer(REVEAL_MS, () => nextTurn(room, api));
   api.broadcast();

@@ -14,6 +14,7 @@ const POINTS_CLUE = 200;
 const MAX_LEN = 18;
 
 const mult = g => (g.turn === g.total ? 2 : 1);
+const word = g => g.word && (g.word.word || g.word);
 // השוואה סלחנית: בלי ה' הידיעה ובלי רווחים
 const loose = s => normalize(s).replace(/\s/g, '').replace(/^ה(?=..)/, '');
 
@@ -76,7 +77,11 @@ function toReveal(room, api) {
       api.addScore(c.id, POINTS_CLUE * mult(g));
     }
     g.wins++;
+    const kept = g.list.filter(c => !c.cancelled).length;
+    if (kept <= 2) api.highlight(`${api.name(g.guesser)} ניחש/ה "${word(g)}" מ${kept === 1 ? 'רמז אחד בלבד' : 'שני רמזים בלבד'} 🤯`, 1.8);
   }
+  const dup = g.list.filter(c => c.cancelled).length;
+  if (dup >= 3) api.highlight(`${dup} שחקנים כתבו את אותו רמז למילה "${word(g)}" 🙈`, dup * 0.6);
   g.phase = 'reveal';
   api.timer(REVEAL_MS, () => {
     if (g.turn % 4 === 0 && g.turn < g.total) {

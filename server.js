@@ -19,19 +19,32 @@ const MAX_PLAYERS = 8;
 // ---------- המשחקים ----------
 // כל משחק הוא מודול בתיקייה games/ עם: id, name, emoji, desc, minPlayers, start, action, view, playerLeft
 const GAMES = Object.fromEntries(
-  ['charta', 'punch', 'mostlikely', 'draw', 'spy', 'scale', 'oneword'].map(id => [id, require(`./games/${id}`)])
+  ['charta', 'friends', 'punch', 'mostlikely', 'draw', 'spy', 'scale', 'oneword'].map(id => [id, require(`./games/${id}`)])
 );
+// חבילות נושא: data/packs/*.json – לכל חבילה תוכן לחלק מהמשחקים
+const fs = require('fs');
+const PACKS = fs.readdirSync(path.join(__dirname, 'data/packs')).filter(f => f.endsWith('.json'))
+  .map(f => JSON.parse(fs.readFileSync(path.join(__dirname, 'data/packs', f), 'utf8')))
+  .sort((a, b) => (a.order || 0) - (b.order || 0));
+const packsFor = gameId => PACKS.filter(pk => Array.isArray(pk[gameId]) && pk[gameId].length)
+  .map(pk => ({ id: pk.id, name: pk.name, emoji: pk.emoji }));
 const GAME_LIST = Object.values(GAMES).map(g => ({
   id: g.id, name: g.name, emoji: g.emoji, desc: g.desc, minPlayers: g.minPlayers, rounds: g.rounds,
   spicy: !!g.spicy, // יש גרסת 🌶️ 18+
   mainSec: Math.round(g.mainMs / 1000), // הזמן של שלב התשובה העיקרי (לבחירת זמן)
+  custom: g.custom || null,              // אפשר לכתוב שאלות משלכם לפני המשחק
+  packs: packsFor(g.id),                 // חבילות נושא זמינות
 }));
+const COMPOSE_MS = 60_000;               // זמן לכתוב שאלות משלכם
+const CUSTOM_MAX_LEN = 70;
+// אוואטארים מיוחדים שנפתחים לפי ניצחונות של החבר'ה (נשמרים במסך הראשי)
+const SPECIAL_TOPS = [{ t: 9, wins: 1, name: 'זר דפנה' }, { t: 10, wins: 3, name: 'כוכב זהב' }, { t: 11, wins: 5, name: 'גביע' }];
 // אפשרויות זמן לסיבוב: מכפיל לשלבי התשובה (לא לשלבי התוצאות)
 const TIME_OPTIONS = [0.5, 0.75, 1, 1.5, 2];
 const clampTime = t => (TIME_OPTIONS.includes(Number(t)) ? Number(t) : 1);
 const MAIN_PHASE_MIN_MS = 20_000; // טיימרים מהאורך הזה ומעלה הם שלבי תשובה, והם מושפעים מבחירת הזמן
 const LOBBY_GRACE_MS = 90_000;    // מי שהתנתק בלובי נשאר בחדר דקה וחצי, כדי שיוכל לחזור
-const AVATAR = { colors: 12, eyes: 7, mouths: 7, tops: 9 };
+const AVATAR = { colors: 12, eyes: 7, mouths: 7, tops: 9 }; // tops 9–11 שמורים לאוואטארים מיוחדים
 const COUNTDOWN_MS = 3_600;        // הקפצה + 3, 2, 1
 const RANDOM_SPIN_MS = 1_600;      // "מכונת מזל" לפני משחק אקראי
 const clampRounds = (game, n) => {
@@ -117,6 +130,12 @@ function api(room) {
     after: (ms, fn) => setTimeout(fn, ms * SCALE * (room.timeMul || 1)),
     // חפיסה שמעדיפה פריטים שעוד לא הופיעו בחדר הזה (וגם במשחקים קודמים על אותו מסך)
     deck: src => makeDeck(room, src),
+    // רגע מצחיק לסיכום הערב
+    highlight: (text, weight = 1) => {
+      if (!room.night) return;
+      room.night.highlights.push({ gameId: room.gameId, text: String(text).slice(0, 140), weight });
+      if (room.night.highlights.length > 200) room.night.highlights.shift();
+    },
     // אירוע מהיר לכולם (בלי לשלוח את כל המצב) – למשל קווי ציור
     emit: (event, data, exceptPlayerId) => {
       if (room.hostSocket) io.to(room.hostSocket).emit(event, data);
@@ -159,15 +178,21 @@ function makeDeck(room, src) {
   return d;
 }
 
-function newAvatar(room, keepColor) {
+const winsOf = (room, name) => room.groupWins?.[normalize(name)] || 0;
+const unlockedTops = (room, name) => SPECIAL_TOPS.filter(x => winsOf(room, name) >= x.wins);
+
+function newAvatar(room, keepColor, name, best = false) {
   const r = n => Math.floor(Math.random() * n);
+  const special = name ? unlockedTops(room, name).map(x => x.t) : [];
+  const tops = [...Array(AVATAR.tops).keys(), ...special];
+  const t = best && special.length ? special[special.length - 1] : tops[r(tops.length)];
   const used = new Set([...room.players.values()].map(p => p.avatar?.c));
   let c = keepColor;
   if (c == null) {
     const free = [...Array(AVATAR.colors).keys()].filter(i => !used.has(i));
     c = free.length ? free[r(free.length)] : r(AVATAR.colors);
   }
-  return { c, e: r(AVATAR.eyes), m: r(AVATAR.mouths), t: r(AVATAR.tops), b: r(3) };
+  return { c, e: r(AVATAR.eyes), m: r(AVATAR.mouths), t, b: r(3) };
 }
 
 const visible = room => [...room.players.values()].filter(p => !p.kicked);
@@ -181,47 +206,119 @@ function view(room, player) {
     spicy: !!room.spicy,
     timeMul: room.timeMul || 1,
     timeOptions: TIME_OPTIONS,
+    custom: !!room.custom,
+    pack: room.pack || null,
     games: GAME_LIST,
     focus: room.focus || 0,
     countdown: room.countdown || null,
+    compose: room.compose ? {
+      gameId: room.compose.o.gameId, label: GAMES[room.compose.o.gameId].custom,
+      done: [...room.compose.done], count: [...room.compose.items.values()].reduce((n, a) => n + a.length, 0),
+    } : null,
+    night: nightView(room),
     vipId: room.vipId,
     remainingMs: room.deadline ? Math.max(0, room.deadline - Date.now()) : null,
     players: visible(room).map(p => ({ id: p.id, name: p.name, score: p.score, connected: p.connected, avatar: p.avatar })),
   };
   if (room.phase === 'playing' && room.g) v.g = GAMES[room.gameId].view(room, player || null);
-  if (player) v.me = { id: player.id, name: player.name, score: player.score, isVip: room.vipId === player.id, avatar: player.avatar };
+  if (player) {
+    v.me = { id: player.id, name: player.name, score: player.score, isVip: room.vipId === player.id, avatar: player.avatar,
+      unlocks: unlockedTops(room, player.name).map(x => x.name), wins: winsOf(room, player.name) };
+    if (room.compose) v.me.composed = room.compose.done.has(player.id);
+  }
   return v;
+}
+
+// ---------- סיכום הערב ----------
+function recordGame(room) {
+  const g = room.g;
+  if (!g || g._recorded || !room.night) return;
+  g._recorded = true;
+  const ranked = visible(room).filter(p => p.score > 0).sort((a, b) => b.score - a.score);
+  room.night.games.push({
+    gameId: room.gameId,
+    top: ranked.slice(0, 3).map(p => ({ name: p.name, score: p.score, avatar: p.avatar })),
+  });
+  for (const p of ranked) room.night.totals[p.name] = (room.night.totals[p.name] || 0) + p.score;
+  if (ranked[0]) room.night.wins[ranked[0].name] = (room.night.wins[ranked[0].name] || 0) + 1;
+}
+function nightView(room) {
+  const n = room.night;
+  if (!n || !n.games.length) return null;
+  const avatarOf = name => visible(room).find(p => p.name === name)?.avatar
+    || n.games.flatMap(x => x.top).find(t => t.name === name)?.avatar || null;
+  const champs = Object.keys(n.totals).sort((a, b) => (n.wins[b] || 0) - (n.wins[a] || 0) || n.totals[b] - n.totals[a]);
+  // הרגעים הכי טובים: עד אחד מכל משחק, לפי משקל
+  const best = [];
+  const seenGame = new Set();
+  for (const h of [...n.highlights].sort((a, b) => b.weight - a.weight)) {
+    if (seenGame.has(h.gameId) && best.length < 2) continue;
+    if (best.some(b => b.text === h.text)) continue;
+    best.push(h); seenGame.add(h.gameId);
+    if (best.length >= 3) break;
+  }
+  return {
+    startedAt: n.startedAt,
+    games: n.games.map(x => ({ gameId: x.gameId, winner: x.top[0] || null })),
+    champion: champs[0] ? { name: champs[0], wins: n.wins[champs[0]] || 0, points: n.totals[champs[0]], avatar: avatarOf(champs[0]) } : null,
+    board: champs.slice(0, 8).map(name => ({ name, wins: n.wins[name] || 0, points: n.totals[name], avatar: avatarOf(name) })),
+    highlights: best.map(h => ({ gameId: h.gameId, text: h.text })),
+  };
 }
 
 function broadcast(room) {
   room.lastActive = Date.now();
+  if (room.phase === 'playing' && room.g?.phase === 'end') recordGame(room);
   if (room.hostSocket) io.to(room.hostSocket).emit('state', view(room, null));
   for (const p of room.players.values()) {
     if (p.connected && p.socketId) io.to(p.socketId).emit('state', view(room, p));
   }
 }
 
-function startGame(room, gameId, rounds, spicy, time = 1) {
-  const game = GAMES[gameId];
-  room.gameId = gameId;
-  room.rounds = rounds;
-  room.spicy = spicy;
-  room.timeMul = time;
+// o = { gameId, rounds, random, spicy, time, custom, pack }
+function startGame(room, o, customItems = []) {
+  const game = GAMES[o.gameId];
+  room.gameId = o.gameId;
+  room.rounds = o.rounds;
+  room.spicy = o.spicy;
+  room.timeMul = o.time;
+  room.pack = o.pack || null;
+  room.custom = !!o.custom;
   room.phase = 'playing';
   room.countdown = null;
+  room.compose = null;
   for (const p of room.players.values()) p.score = 0;
-  game.start(room, api(room), { rounds, spicy });
+  const pack = o.pack ? PACKS.find(pk => pk.id === o.pack)?.[o.gameId] : null;
+  game.start(room, api(room), { rounds: o.rounds, spicy: o.spicy, pack: pack || null, custom: customItems });
+}
+
+// לפני המשחק: כל אחד כותב שאלות משלו, והן מתערבבות במשחק
+function startCompose(room, o) {
+  room.phase = 'compose';
+  room.countdown = null;
+  room.timeMul = o.time;
+  room.compose = { o, items: new Map(), done: new Set() };
+  setTimer(room, COMPOSE_MS, () => finishCompose(room));
+  broadcast(room);
+}
+function finishCompose(room) {
+  if (!room.compose) return;
+  const items = [];
+  for (const [id, texts] of room.compose.items) for (const text of texts) items.push({ text, by: id, name: room.players.get(id)?.name || '' });
+  startGame(room, room.compose.o, items);
 }
 
 // ספירה לאחור לפני המשחק (ואם נבחר "אקראי" – קודם סיבוב מכונת מזל)
-function countdown(room, gameId, rounds, random, spicy = false, time = 1) {
-  const total = COUNTDOWN_MS + (random ? RANDOM_SPIN_MS : 0);
+function countdown(room, o) {
+  const total = COUNTDOWN_MS + (o.random ? RANDOM_SPIN_MS : 0);
   room.phase = 'countdown';
-  room.gameId = gameId;
+  room.gameId = o.gameId;
   room.g = null;
   room.timeMul = 1; // הספירה עצמה לא מושפעת
-  room.countdown = { gameId, rounds, random, spicy, time, totalMs: total * SCALE, spinMs: random ? RANDOM_SPIN_MS * SCALE : 0 };
-  setTimer(room, total, () => startGame(room, gameId, rounds, spicy, time));
+  if (!room.night) room.night = { startedAt: Date.now(), games: [], highlights: [], totals: {}, wins: {} };
+  const packInfo = o.pack ? PACKS.find(pk => pk.id === o.pack) : null;
+  room.countdown = { ...o, pack: packInfo ? { name: packInfo.name, emoji: packInfo.emoji } : null, totalMs: total * SCALE, spinMs: o.random ? RANDOM_SPIN_MS * SCALE : 0 };
+  setTimer(room, total, () => (o.custom && GAMES[o.gameId].custom ? startCompose(room, o) : startGame(room, o)));
   broadcast(room);
 }
 
@@ -231,6 +328,7 @@ function backToMenu(room) {
   room.phase = 'lobby';
   room.g = null;
   room.countdown = null;
+  room.compose = null;
   room.spicy = false;
   room.timeMul = 1;
   for (const p of room.players.values()) p.score = 0;
@@ -313,7 +411,7 @@ io.on('connection', socket => {
     }
 
     const id = crypto.randomUUID();
-    room.players.set(id, { id, name: clean, score: 0, socketId: socket.id, connected: true, avatar: newAvatar(room) });
+    room.players.set(id, { id, name: clean, score: 0, socketId: socket.id, connected: true, avatar: newAvatar(room, null, clean, true) });
     if (!room.vipId) room.vipId = id;
     socket.data = { role: 'player', code: room.code, playerId: id };
     reply(ack, { ok: true, playerId: id, code: room.code });
@@ -331,11 +429,11 @@ io.on('connection', socket => {
   });
 
   // ה-VIP מתחיל משחק (מהתפריט, או "שוב" בסוף משחק). gameId יכול להיות 'random'
-  socket.on('vip:start', ({ gameId, rounds, spicy, time } = {}, ack) => {
+  socket.on('vip:start', ({ gameId, rounds, spicy, time, custom, pack } = {}, ack) => {
     const { room, player } = ctx();
     if (!room || !player) return reply(ack, { ok: false });
     if (room.vipId !== player.id) return reply(ack, { ok: false, error: 'רק ה-VIP 👑 בוחר משחק' });
-    const busy = room.phase === 'countdown' || (room.phase === 'playing' && room.g?.phase !== 'end');
+    const busy = room.phase === 'countdown' || room.phase === 'compose' || (room.phase === 'playing' && room.g?.phase !== 'end');
     if (busy) return reply(ack, { ok: false, error: 'יש משחק באמצע' });
     const count = connectedPlayers(room).length;
     const random = gameId === 'random';
@@ -351,7 +449,45 @@ io.on('connection', socket => {
     }
     reply(ack, { ok: true });
     // 🌶️ רק במשחקים שיש להם גרסה כזאת, ולא במשחק אקראי
-    countdown(room, gameId, clampRounds(game, random ? undefined : rounds), random, !random && !!game.spicy && spicy === true, random ? 1 : clampTime(time));
+    const okPack = !random && pack && packsFor(gameId).some(pk => pk.id === pack) ? pack : null;
+    countdown(room, {
+      gameId, random,
+      rounds: clampRounds(game, random ? undefined : rounds),
+      spicy: !random && !okPack && !!game.spicy && spicy === true,
+      time: random ? 1 : clampTime(time),
+      custom: !random && !!game.custom && custom === true,
+      pack: okPack,
+    });
+  });
+
+  // כתיבת שאלות משלכם (לפני המשחק)
+  socket.on('compose:submit', ({ texts, skip } = {}, ack) => {
+    const { room, player } = ctx();
+    if (!room || !player || room.phase !== 'compose' || !room.compose) return reply(ack, { ok: false });
+    const lim = GAMES[room.compose.o.gameId].custom.count || 2;
+    const clean = skip ? [] : (Array.isArray(texts) ? texts : []).map(t => String(t || '').trim().replace(/\s+/g, ' ').slice(0, CUSTOM_MAX_LEN)).filter(Boolean).slice(0, lim);
+    if (!skip && !clean.length) return reply(ack, { ok: false, error: 'כתבו לפחות שאלה אחת, או דלגו' });
+    room.compose.items.set(player.id, clean);
+    room.compose.done.add(player.id);
+    reply(ack, { ok: true });
+    if (connectedPlayers(room).every(p => room.compose.done.has(p.id))) finishCompose(room);
+    else broadcast(room);
+  });
+
+  // המסך הראשי שולח כמה ניצחונות יש לכל אחד מהחבר'ה (נשמר אצלו בין ערבים)
+  socket.on('host:group', ({ wins } = {}) => {
+    const room = rooms.get(socket.data.code);
+    if (!room || room.hostSocket !== socket.id || !wins || typeof wins !== 'object') return;
+    room.groupWins = {};
+    for (const [k, v] of Object.entries(wins).slice(0, 300)) room.groupWins[normalize(k)] = Math.max(0, Math.min(9999, Number(v) || 0));
+    // מי שפתח עכשיו אוואטאר מיוחד מקבל אותו מיד
+    for (const p of room.players.values()) {
+      const best = unlockedTops(room, p.name).pop();
+      if (best && !p.avatar?.gotSpecial?.includes(best.t)) {
+        p.avatar = { ...p.avatar, t: best.t, gotSpecial: [...(p.avatar?.gotSpecial || []), best.t] };
+      }
+    }
+    broadcast(room);
   });
 
   // ה-VIP מוציא שחקן מהחדר. השחקן לא יכול לחזור לאותו חדר
@@ -380,7 +516,7 @@ io.on('connection', socket => {
   socket.on('player:avatar', (_, ack) => {
     const { room, player } = ctx();
     if (!room || !player) return reply(ack, { ok: false });
-    player.avatar = newAvatar(room, player.avatar?.c);
+    player.avatar = { ...newAvatar(room, player.avatar?.c, player.name), gotSpecial: player.avatar?.gotSpecial };
     reply(ack, { ok: true });
     broadcast(room);
   });
@@ -424,6 +560,7 @@ io.on('connection', socket => {
     if (player && player.socketId === socket.id) {
       player.connected = false;
       player.leftAt = Date.now();
+      if (room.compose && connectedPlayers(room).length && connectedPlayers(room).every(p => room.compose.done.has(p.id))) finishCompose(room);
       if (room.vipId === player.id || !room.players.has(room.vipId)) {
         room.vipId = connectedPlayers(room)[0]?.id || room.vipId;
       }

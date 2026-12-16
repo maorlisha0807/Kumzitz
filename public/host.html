@@ -167,6 +167,11 @@
     .pl.off { opacity: .35; } .pl.vip span::after { content: ' 👑'; }
     @keyframes plIn { from { transform: scale(0) rotate(-20deg); opacity: 0; } }
     @keyframes bob { 50% { transform: translateY(-.8vh) rotate(3deg); } }
+    .pl small { display: block; font-size: 1.6vh; font-weight: 600; color: var(--sun); margin-top: -.3vh; }
+    .compose-n { font-size: 9vh; font-weight: 800; color: var(--sun); line-height: 1; }
+    .fr-subj { display: flex; align-items: center; gap: 1.5vw; font-size: 4vh; font-weight: 800; }
+    .fr-subj .av { width: 11vh; height: 11vh; }
+    .byline { font-size: 2.2vh; color: var(--sun); font-weight: 700; }
     .row .who { display: inline-flex; align-items: center; gap: 1vw; }
     .row .av { width: 4.6vh; height: 4.6vh; margin: -.8vh 0; }
   </style>
@@ -183,6 +188,7 @@
   <script src="/games/spy.js"></script>
   <script src="/games/scale.js"></script>
   <script src="/games/oneword.js"></script>
+  <script src="/games/friends.js"></script>
   <script src="/sound.js"></script>
   <script src="/board.js"></script>
   <script src="/catalog.js"></script>
@@ -212,15 +218,43 @@
       if (seenList.length > 6000) seenList = seenList.slice(-6000);
       try { localStorage.setItem(SEEN_KEY, JSON.stringify(seenList)); } catch {}
     });
-    function createRoom() { socket.emit('host:create', { seen: seenList }, res => sessionStorage.setItem('hostCode', res.code)); }
+    // טבלת החבר'ה: ניצחונות של כל שם, נשמרים במסך הזה בין ערבים
+    const GROUP_KEY = 'kumzitz-group';
+    const loadGroup = () => { try { return { wins: {}, played: {}, byGame: {}, ...JSON.parse(localStorage.getItem(GROUP_KEY) || '{}') }; } catch { return { wins: {}, played: {}, byGame: {} }; } };
+    let group = loadGroup();
+    const gkey = n => String(n || '').trim().toLowerCase();
+    const sendGroup = () => socket.emit('host:group', { wins: group.wins });
+    function recordWin(s) {
+      const ranked = [...s.players].sort((a, b) => b.score - a.score);
+      const top = ranked[0];
+      for (const p of s.players) if (p.connected) group.played[gkey(p.name)] = (group.played[gkey(p.name)] || 0) + 1;
+      if (top && top.score > 0) {
+        const k = gkey(top.name);
+        group.wins[k] = (group.wins[k] || 0) + 1;
+        group.byGame[k] = group.byGame[k] || {};
+        group.byGame[k][s.gameId] = (group.byGame[k][s.gameId] || 0) + 1;
+      }
+      try { localStorage.setItem(GROUP_KEY, JSON.stringify(group)); } catch {}
+      sendGroup();
+    }
+    function titleOf(name) {
+      const k = gkey(name), w = group.wins[k] || 0;
+      if (!w) return '';
+      const by = Object.entries(group.byGame[k] || {}).sort((a, b) => b[1] - a[1])[0];
+      const g = by && state?.games.find(x => x.id === by[0]);
+      return `🏆 ${w}${g ? ` · אלוף/ת ${g.name}` : ''}`;
+    }
+    function createRoom() { socket.emit('host:create', { seen: seenList }, res => { sessionStorage.setItem('hostCode', res.code); sendGroup(); }); }
     socket.on('connect', () => {
       const saved = sessionStorage.getItem('hostCode');
-      if (saved) socket.emit('host:resume', { code: saved }, res => { if (!res.ok) createRoom(); });
+      if (saved) socket.emit('host:resume', { code: saved }, res => { if (!res.ok) createRoom(); else sendGroup(); });
       else createRoom();
     });
     socket.on('state', s => {
       const prev = state;
       state = s; receivedAt = Date.now();
+      // משחק נגמר: רושמים ניצחון בטבלת החבר'ה (פעם אחת)
+      if (s.phase === 'playing' && s.g?.phase === 'end' && prev && !(prev.phase === 'playing' && prev.g?.phase === 'end')) recordWin(s);
       if (s.g) Board.sync(s.g, false);
       render();
       sounds(prev, s);
@@ -301,7 +335,7 @@
           </div>
         </div>
         <div class="nf-row"><div class="nf-track">${tileList(s.games).map(g => tileHtml(g, count, esc)).join('')}</div></div>
-        <div class="roster">${s.players.map(p => `<div class="pl ${p.connected ? '' : 'off'} ${p.id === s.vipId ? 'vip' : ''}">${avatarSvg(p.avatar)}<span>${esc(p.name)}</span></div>`).join('') || '<span class="muted">עוד אין שחקנים…</span>'}</div>
+        <div class="roster">${s.players.map(p => `<div class="pl ${p.connected ? '' : 'off'} ${p.id === s.vipId ? 'vip' : ''}">${avatarSvg(p.avatar)}<span>${esc(p.name)}</span>${titleOf(p.name) ? `<small>${esc(titleOf(p.name))}</small>` : ''}</div>`).join('') || '<span class="muted">עוד אין שחקנים…</span>'}</div>
         <div class="muted hint">${!s.players.length ? 'מחכים לשחקנים…' : `${esc(vip?.name)} 👑 בוחר/ת משחק מהטלפון`}</div>`;
     }
 
@@ -348,7 +382,7 @@
             <svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="88"/><circle class="prog" id="cdProg" cx="100" cy="100" r="88"/></svg>
             <div class="cd-num" id="cdNum"></div>
           </div>
-          <div class="cd-info" id="cdInfo">${c.random ? '🎲 מגרילים משחק…' : `${esc(g.rounds.label)}: ${c.rounds}${c.time && c.time !== 1 ? ` · ⏱️ ${Math.round(g.mainSec * c.time)} שנ׳` : ''}${c.spicy ? ' · 🌶️ ספייסי 18+' : ''}`}</div>
+          <div class="cd-info" id="cdInfo">${c.random ? '🎲 מגרילים משחק…' : `${esc(g.rounds.label)}: ${c.rounds}${c.time && c.time !== 1 ? ` · ⏱️ ${Math.round(g.mainSec * c.time)} שנ׳` : ''}${c.spicy ? ' · 🌶️ ספייסי 18+' : ''}${c.pack ? ` · ${c.pack.emoji} ${esc(c.pack.name)}` : ''}${c.custom ? ' · ✍️ עם שאלות שלכם' : ''}`}</div>
         </div>`;
     }
     // זום: הכרטיס שנבחר מתרחב לכל המסך
@@ -433,7 +467,7 @@
     function render() {
       const s = state;
       const game = s.games.find(g => g.id === s.gameId);
-      const title = s.phase === 'playing' && game
+      const title = (s.phase === 'playing' || s.phase === 'compose') && game
         ? `<div class="logo">${game.emoji} ${esc(game.name)}${s.spicy ? ' <span class="spicy-tag">🌶️ ספייסי</span>' : ''}</div>`
         : `<div class="logo">קומ<span>זיץ</span></div>`;
       const header = `<header>${title}<div class="muted">קוד חדר: <b style="color:var(--sun);direction:ltr;display:inline-block">${s.code}</b></div></header>`;
@@ -452,6 +486,13 @@
 
       let body;
       if (s.phase === 'countdown') body = countdownHtml(s);
+      else if (s.phase === 'compose' && s.compose) {
+        body = `<div class="question pop">✍️ ${esc(s.compose.label.title)}</div>
+          ${s.compose.label.prefix ? `<div class="question" style="font-size:3.4vh">"${esc(s.compose.label.prefix)}"</div>` : ''}
+          <div class="compose-n pop">${s.compose.count}</div><div class="muted">שאלות של החבר'ה עד עכשיו</div>
+          <div class="muted hint">כתבו בטלפון. השאלות יתערבבו במשחק, עם השם של מי שכתב</div>
+          ${ctx.timer()}${ctx.chips(s.compose.done)}`;
+      }
       else if (s.phase === 'lobby' || !s.g) body = lobby();
       else if (s.g.phase === 'scores') body = `<div class="question">הניקוד אחרי סיבוב ${s.g.round}</div>${scoreboard()}`;
       else if (s.g.phase === 'end') {
@@ -459,7 +500,8 @@
         body = `<h1 class="winner pop">🏆 ${top ? avatarSvg(top.avatar) : ''} ${esc(top?.name || '')}</h1>
           <div class="question" style="font-size:4vh">ניצחון ב${esc(game.name)}!</div>
           ${scoreboard()}
-          <div class="muted hint">👑 ה-VIP יכול לשחק שוב או לחזור לתפריט מהטלפון</div>`;
+          ${top && top.score > 0 && group.wins[gkey(top.name)] ? `<div class="byline">זה הניצחון ה-${group.wins[gkey(top.name)]} של ${esc(top.name)} בטבלת החבר'ה</div>` : ''}
+          <div class="muted hint">📸 סיכום הערב לשיתוף מחכה בטלפונים · 👑 ה-VIP בוחר מה עכשיו</div>`;
       }
       else body = GAMES_UI[s.gameId].host(s.g, ctx, s);
 
