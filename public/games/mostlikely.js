@@ -1,7 +1,7 @@
 // מי מאיתנו? – תצוגות למסך הראשי ולטלפון
 GAMES_UI.mostlikely = {
   host(g, c) {
-    const title = `<div class="question pop">👉 מי מאיתנו הכי סביר ש${c.esc(g.prompt)}?</div>`;
+    const title = `<div class="question pop">👉 מי מאיתנו הכי סביר ש${c.esc(g.prompt)}?</div>${g.by ? `<div class="byline">✍️ שאלה של ${c.esc(g.by)}</div>` : ''}`;
     if (g.phase === 'voting') {
       return `${c.roundTag(g)}${title}
         <div class="muted hint">הצביעו בטלפון. מי שמנחש כמו הרוב מרוויח נקודות</div>
@@ -34,7 +34,7 @@ GAMES_UI.mostlikely = {
       }
       return { key, html: `<div class="center">
         <div class="muted">סיבוב ${g.round}/${g.totalRounds}</div>
-        <div class="big">מי הכי סביר ש${c.esc(g.prompt)}?</div>
+        <div class="big">מי הכי סביר ש${c.esc(g.prompt)}?</div>${g.by ? `<div class="muted">✍️ שאלה של ${c.esc(g.by)}</div>` : ''}
         <div class="list">${(g.candidates || []).map(p =>
           `<button class="opt" data-act="vote" data-payload="${c.esc(JSON.stringify({ target: p.id }))}">${c.esc(p.name)}</button>`).join('')}</div>
         ${c.err}${c.timer}</div>` };

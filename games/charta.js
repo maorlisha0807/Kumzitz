@@ -85,6 +85,8 @@ function toReveal(room, api) {
   for (const [pid, n] of gains) api.addScore(pid, n);
 
   g.reveal = [...data.filter(d => !d.isTruth && d.choosers.length), ...data.filter(d => d.isTruth)];
+  const bestLie = data.filter(d => !d.isTruth && !d.isHouse && d.authors.length).sort((a, b) => b.choosers.length - a.choosers.length)[0];
+  if (bestLie && bestLie.choosers.length >= 2) api.highlight(`השקר "${bestLie.text}" של ${bestLie.authors.join(' ו')} עבד על ${bestLie.choosers.length} שחקנים`, bestLie.choosers.length * 1.2);
   g.gains = gains;
   g.phase = 'reveal';
   api.timer(REVEAL_MS, () => {

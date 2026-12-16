@@ -9,7 +9,7 @@ GAMES_UI.punch = {
     }
     const mu = g.matchup;
     const head = `<div class="round-tag">התמודדות ${mu.index} מתוך ${mu.total}${g.multiplier > 1 ? ' · ניקוד כפול!' : ''}</div>
-      <div class="question pop">${c.esc(mu.prompt)}</div>`;
+      <div class="question pop">${c.esc(mu.prompt)}</div>${mu.by ? `<div class="byline">✍️ שאלה של ${c.esc(mu.by)}</div>` : ''}`;
     const box = (text, extra = '', cls = '') => text == null
       ? `<div class="answer empty pop ${cls}">(לא הספיק/ה לענות)${extra}</div>`
       : `<div class="answer pop ${cls}">${c.esc(text)}${extra}</div>`;
@@ -49,7 +49,7 @@ GAMES_UI.punch = {
       }
       return { key, html: `<div class="center">
         <div class="muted">שאלה ${3 - g.myTodo.length} מתוך 2</div>
-        <div class="big">${c.esc(next.prompt)}</div>
+        <div class="big">${c.esc(next.prompt)}</div>${next.by ? `<div class="muted">✍️ שאלה של ${c.esc(next.by)}</div>` : ''}
         <form data-act="answer" data-payload="${c.esc(JSON.stringify({ mi: next.mi }))}">
           <input data-keep="ans${g.round}-${next.mi}" maxlength="60" autocomplete="off" placeholder="התשובה הכי מצחיקה שלך">
           ${c.err}

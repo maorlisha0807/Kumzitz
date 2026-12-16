@@ -72,6 +72,8 @@ function toReveal(room, api) {
   const giverGain = list.length ? Math.round(sum / list.length) : 0;
   api.addScore(g.giver, giverGain);
   g.result = { target: g.target, guesses: list.sort((a, b) => b.pts - a.pts), giverGain };
+  const top = g.result.guesses[0];
+  if (top && Math.abs(top.value - g.target) <= 3) api.highlight(`${top.name} פגע/ה בול על הסקאלה "${g.pair.a} ↔ ${g.pair.b}" מהרמז "${g.clue}"`, 1.5);
   g.phase = 'reveal';
   api.timer(REVEAL_MS, () => nextRound(room, api));
   api.broadcast();
@@ -100,7 +102,7 @@ module.exports = {
   start(room, api, opts) {
     const order = shuffle(api.active().map(p => p.id));
     const total = opts.rounds;
-    const src = opts.spicy ? SPICY : PAIRS;
+    const src = opts.pack || (opts.spicy ? SPICY : PAIRS);
     room.g = { phase: null, round: 0, total, order, src, deck: api.deck(src), guesses: new Map() };
     nextRound(room, api);
   },
