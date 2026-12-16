@@ -89,3 +89,21 @@ input:focus { border-color: var(--sun); }
   to { opacity: 1; transform: none; }
 }
 .pop { animation: pop .45s both; }
+
+/* מילה אחת */
+.ow-guesser { display: flex; align-items: center; gap: 2vw; justify-content: center; }
+.ow-guesser .av { width: 12vh; height: 12vh; }
+.ow-cards { display: flex; flex-wrap: wrap; gap: 2vh; justify-content: center; max-width: 90vw; }
+.ow-card { background: #fff; color: #1b1035; border-radius: 2vh; padding: 2vh 3vw; display: grid; gap: .4vh; text-align: center; box-shadow: 0 .8vh 0 rgba(0, 0, 0, .25); transform: rotate(-2deg); }
+.ow-card:nth-child(2n) { transform: rotate(2deg); }
+.ow-card b { font-size: 5vh; }
+.ow-card small { font-size: 2vh; color: #6b5a99; }
+.ow-card.gone { background: rgba(255, 255, 255, .14); color: #d9cff5; box-shadow: none; }
+.ow-card.gone b { text-decoration: line-through; }
+.ow-cards.small .ow-card b { font-size: 3.4vh; }
+.ow-word { font-size: 11vh; font-weight: 800; color: var(--sun); line-height: 1.1; }
+.ow-secret { font-size: 2.6rem; font-weight: 800; color: var(--sun); background: var(--card); border-radius: 20px; padding: 14px; }
+
+
+.ow-clues { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.ow-clues b { background: #fff; color: #1b1035; border-radius: 14px; padding: 10px 16px; font-size: 1.4rem; box-shadow: 0 4px 0 rgba(0, 0, 0, .25); }

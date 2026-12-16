@@ -38,7 +38,7 @@ function nextTurn(room, api) {
     g.phase = 'end';
     return api.broadcast();
   }
-  if (!g.deck.length) g.deck = shuffle(WORDS);
+  if (!g.deck.length) g.deck = api.deck(WORDS);
   g.drawer = g.order[g.turn - 1];
   g.word = g.deck.pop();
   g.strokes = [];
@@ -81,6 +81,7 @@ function check(room, api) {
 }
 
 module.exports = {
+  mainMs: DRAW_MS,
   id: 'draw',
   name: 'תצייר את זה',
   emoji: '🎨',
@@ -93,7 +94,7 @@ module.exports = {
   start(room, api, opts) {
     const ids = shuffle(api.active().map(p => p.id));
     const order = Array.from({ length: opts.rounds }, () => ids).flat();
-    room.g = { phase: null, turn: 0, order, deck: shuffle(WORDS), strokes: [], guessed: [], feed: [], revealed: new Set(), hintTimers: [] };
+    room.g = { phase: null, turn: 0, order, deck: api.deck(WORDS), strokes: [], guessed: [], feed: [], revealed: new Set(), hintTimers: [] };
     nextTurn(room, api);
   },
 

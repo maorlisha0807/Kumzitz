@@ -20,7 +20,7 @@ function nextRound(room, api) {
     g.phase = 'end';
     return api.broadcast();
   }
-  if (!g.deck.length) g.deck = shuffle(g.src);
+  if (!g.deck.length) g.deck = api.deck(g.src);
   const active = api.active().map(p => p.id);
   // מרגל אחר בכל סיבוב, כשאפשר
   const fresh = active.filter(id => !g.pastSpies.includes(id));
@@ -112,6 +112,7 @@ function check(room, api) {
 }
 
 module.exports = {
+  mainMs: DISCUSS_MS,
   id: 'spy',
   name: 'המרגל',
   emoji: '🕵️',
@@ -122,7 +123,7 @@ module.exports = {
 
   start(room, api, opts) {
     const src = opts.spicy ? SPICY : LOCATIONS;
-    room.g = { phase: null, round: 0, total: opts.rounds, src, deck: shuffle(src), pastSpies: [], ready: new Set(), votes: new Map(), gains: new Map() };
+    room.g = { phase: null, round: 0, total: opts.rounds, src, deck: api.deck(src), pastSpies: [], ready: new Set(), votes: new Map(), gains: new Map() };
     nextRound(room, api);
   },
 
