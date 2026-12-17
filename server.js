@@ -491,6 +491,19 @@ io.on('connection', socket => {
     broadcast(room);
   });
 
+  // ה-VIP מעביר את התפקיד לשחקן אחר (מחובר)
+  socket.on('vip:transfer', ({ playerId } = {}, ack) => {
+    const { room, player } = ctx();
+    if (!room || !player || room.vipId !== player.id) return reply(ack, { ok: false });
+    const target = room.players.get(playerId);
+    if (!target || target.kicked || target.id === player.id) return reply(ack, { ok: false });
+    if (!target.connected) return reply(ack, { ok: false, error: 'השחקן לא מחובר כרגע' });
+    room.vipId = target.id;
+    if (target.socketId) io.to(target.socketId).emit('vip:you', { from: player.name });
+    reply(ack, { ok: true });
+    broadcast(room);
+  });
+
   // ה-VIP מוציא שחקן מהחדר. השחקן לא יכול לחזור לאותו חדר
   socket.on('vip:kick', ({ playerId } = {}, ack) => {
     const { room, player } = ctx();
