@@ -19,7 +19,7 @@ const MAX_PLAYERS = 12;
 
 // ---------- קרדיטים (כבוי כברירת מחדל: PREMIUM=1 מפעיל) ----------
 const PREMIUM = process.env.PREMIUM === '1';
-const FREE_GAMES = (process.env.FREE_GAMES || 'charta,mostlikely,scale').split(',');
+const FREE_GAMES = (process.env.FREE_GAMES || 'friends,mostlikely,scale').split(',');
 // מחירים לתצוגה; התשלום עצמו כרגע במצב הדגמה – עד שמחברים ספק תשלומים
 const PACKS = [
   { id: 'p15', credits: 15, price: '₪5' },
