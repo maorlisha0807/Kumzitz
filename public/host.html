@@ -156,8 +156,8 @@
 
     /* ניקוד */
     .board { width: min(800px, 80vw); display: grid; gap: 1.4vh; }
-    .board.wide { width: min(1300px, 92vw); grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(6, auto); gap: 1.2vh 2vw; }
-    .board.wide .row { padding: 1.1vh 2.4vh; font-size: 2.7vh; }
+    .board.wide { width: min(1300px, 92vw); grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(8, auto); gap: .9vh 2vw; }
+    .board.wide .row { padding: .8vh 2.4vh; font-size: 2.5vh; }
     .row { display: flex; justify-content: space-between; background: var(--card); padding: 1.6vh 3vh; border-radius: var(--radius); font-size: 3.2vh; font-weight: 800; }
     .row:first-child { background: var(--sun); color: #1b1035; }
     .winner { font-size: 9vh; margin: 0; display: flex; align-items: center; gap: 2vw; }
@@ -170,6 +170,10 @@
     .pl { display: grid; justify-items: center; gap: .3vh; font-weight: 800; font-size: 2.3vh; animation: plIn .6s cubic-bezier(.2, 1.6, .4, 1) both; }
     .pl .av { width: 8vh; height: 8vh; filter: drop-shadow(0 .8vh 0 rgba(0, 0, 0, .25)); animation: bob 2.4s ease-in-out infinite; }
     .pl:nth-child(2n) .av { animation-delay: -.8s; } .pl:nth-child(3n) .av { animation-delay: -1.6s; }
+    .roster.many { gap: .6vh 1.4vw; }
+    .roster.many .pl { font-size: 1.9vh; gap: 0; }
+    .roster.many .pl .av { width: 5.6vh; height: 5.6vh; }
+    .roster.many .pl small { font-size: 1.3vh; }
     .pl.off { opacity: .35; } .pl.vip span::after { content: ' 👑'; }
     @keyframes plIn { from { transform: scale(0) rotate(-20deg); opacity: 0; } }
     @keyframes bob { 50% { transform: translateY(-.8vh) rotate(3deg); } }
@@ -343,7 +347,7 @@
           </div>
         </div>
         <div class="nf-row"><div class="nf-track">${tileList(s.games).map(g => tileHtml(g, count, esc)).join('')}</div></div>
-        <div class="roster">${s.players.map(p => `<div class="pl ${p.connected ? '' : 'off'} ${p.id === s.vipId ? 'vip' : ''}">${avatarSvg(p.avatar)}<span>${esc(p.name)}</span>${titleOf(p.name) ? `<small>${esc(titleOf(p.name))}</small>` : ''}</div>`).join('') || '<span class="muted">עוד אין שחקנים…</span>'}</div>
+        <div class="roster ${s.players.length > 10 ? 'many' : ''}">${s.players.map(p => `<div class="pl ${p.connected ? '' : 'off'} ${p.id === s.vipId ? 'vip' : ''}">${avatarSvg(p.avatar)}<span>${esc(p.name)}</span>${titleOf(p.name) ? `<small>${esc(titleOf(p.name))}</small>` : ''}</div>`).join('') || '<span class="muted">עוד אין שחקנים…</span>'}</div>
         <div class="muted hint">${!s.players.length ? 'מחכים לשחקנים…' : `${esc(vip?.name)} 👑 בוחר/ת משחק מהטלפון`}</div>`;
     }
 
