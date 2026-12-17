@@ -123,6 +123,11 @@
     .prow .nm small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; }
     .prow button { padding: 8px 12px; font-size: .9rem; flex: none; box-shadow: none; }
     .prow button.warn { background: var(--rose); color: #fff; }
+    .prow button.gold { background: var(--sun); color: #1b1035; }
+    .pbtns { display: flex; gap: 6px; flex: none; }
+    .pbtns button { padding: 8px 10px; font-size: .85rem; }
+    .toast { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 45; background: var(--sun); color: #1b1035; font-weight: 800; padding: 12px 20px; border-radius: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: toastIn .4s cubic-bezier(.2, 1.6, .4, 1); white-space: nowrap; }
+    @keyframes toastIn { from { transform: translateX(-50%) scale(.4); opacity: 0; } }
     .offline { position: fixed; top: 0; left: 0; right: 0; z-index: 40; background: var(--rose); color: #fff; text-align: center; padding: 8px; font-weight: 700; }
     .sheet-card { max-height: 92vh; overflow-y: auto; }
     .pchips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
@@ -256,6 +261,15 @@
     });
 
     socket.on('disconnect', () => { if (joined) document.getElementById('offline').hidden = false; });
+    // קיבלתי את ה-VIP ממישהו אחר
+    socket.on('vip:you', ({ from } = {}) => {
+      SFX.fx.fanfare ? SFX.fx.fanfare() : SFX.fx.pop();
+      const t = document.createElement('div');
+      t.className = 'toast';
+      t.textContent = `👑 ${from || 'ה-VIP'} העביר/ה לך את ה-VIP!`;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 3500);
+    });
     // ה-VIP הוציא אותי מהחדר
     socket.on('kicked', () => {
       store.del('playerId'); store.del('code');
@@ -273,9 +287,9 @@
     // נוחות: כשחוזרים לדפדפן אחרי שהמסך ננעל
     document.addEventListener('visibilitychange', () => { if (!document.hidden && !socket.connected) socket.connect(); });
 
-    // ---------- רשימת שחקנים (ה-VIP יכול להוציא) ----------
+    // ---------- רשימת שחקנים (ה-VIP יכול להוציא שחקן או להעביר את ה-VIP) ----------
     const playersSheet = document.getElementById('playersSheet');
-    let kickArm = null;
+    let kickArm = null; // 'kick:<id>' או 'vip:<id>' – לחיצה ראשונה מבקשת אישור
     playersSheet.onclick = e => { if (e.target === playersSheet) { playersSheet.hidden = true; kickArm = null; } };
     function renderPlayers() {
       if (playersSheet.hidden || !state || !state.me) return;
@@ -285,16 +299,20 @@
         <div class="plist">${s.players.map(p => `<div class="prow">${avatarSvg(p.avatar)}
           <div class="nm">${esc(p.name)}${p.id === s.vipId ? ' 👑' : ''}<small>${p.id === s.me.id ? 'זה/זאת את/ה' : p.connected ? 'מחובר/ת' : '📡 מנותק/ת, יכול/ה לחזור'}</small></div>
           ${p.id === s.me.id ? '<button class="secondary" data-reroll>🎲 אוואטאר</button>'
-            : s.me.isVip ? `<button class="${kickArm === p.id ? 'warn' : 'secondary'}" data-kick="${p.id}">${kickArm === p.id ? 'בטוח? להוציא' : '🚪 הוצאה'}</button>` : ''}
+            : s.me.isVip ? `<div class="pbtns">
+                ${p.connected ? `<button class="${kickArm === 'vip:' + p.id ? 'gold' : 'secondary'}" data-arm="vip:${p.id}">${kickArm === 'vip:' + p.id ? 'בטוח? להעביר' : '👑 VIP'}</button>` : ''}
+                <button class="${kickArm === 'kick:' + p.id ? 'warn' : 'secondary'}" data-arm="kick:${p.id}">${kickArm === 'kick:' + p.id ? 'בטוח? להוציא' : '🚪 הוצאה'}</button></div>` : ''}
         </div>`).join('')}</div>
-        ${s.me.isVip ? '<div class="muted" style="font-size:.85rem">מי שמוצא לא יוכל לחזור לחדר הזה</div>' : ''}
+        ${s.me.isVip ? '<div class="muted" style="font-size:.85rem">👑 VIP: מעבירים למישהו אחר את השליטה במשחק · 🚪 מי שמוצא לא יוכל לחזור לחדר</div>' : ''}
         <button class="secondary" data-close>סגירה</button>`;
       const card = document.getElementById('playersCard');
-      card.querySelectorAll('[data-kick]').forEach(b => b.onclick = () => {
-        const id = b.dataset.kick;
-        if (kickArm !== id) { kickArm = id; SFX.fx.tap(); return renderPlayers(); }
+      card.querySelectorAll('[data-arm]').forEach(b => b.onclick = () => {
+        const arm = b.dataset.arm;
+        if (kickArm !== arm) { kickArm = arm; SFX.fx.tap(); return renderPlayers(); }
         kickArm = null;
-        send('vip:kick', { playerId: id });
+        const [act, id] = arm.split(':');
+        if (act === 'kick') send('vip:kick', { playerId: id });
+        else { send('vip:transfer', { playerId: id }); playersSheet.hidden = true; pick = null; }
       });
       card.querySelectorAll('[data-reroll]').forEach(b => b.onclick = () => { send('player:avatar'); SFX.fx.pop(); });
       card.querySelector('[data-close]').onclick = () => { playersSheet.hidden = true; kickArm = null; };
@@ -446,7 +464,7 @@
       const meHtml = `${avatarSvg(s.me.avatar, 26)}${esc(s.me.name)}${s.me.isVip ? ' 👑' : ''} · ${s.me.score.toLocaleString('he-IL')}`
         + (s.premium && s.me.isVip ? ` <button class="wallet" id="walletBtn">💎 ${s.me.credits}</button>` : '');
       // מרנדרים מחדש רק כשמשהו רלוונטי השתנה – כדי לא למחוק טקסט שהשחקן מקליד או ציור באמצע
-      const fullKey = [s.phase, s.gameId, key].join('#');
+      const fullKey = [s.phase, s.gameId, s.me.isVip, key].join('#'); // גם החלפת VIP מציירת מחדש (כפתורי 🏠 ו-👥)
       if (fullKey === lastKey) {
         const me = app.querySelector('.me');
         if (me) me.innerHTML = meHtml;
