@@ -1,10 +1,10 @@
 // על הסקאלה – תצוגות למסך הראשי ולטלפון
 (() => {
   // 0 = הקצה הימני (a), 100 = הקצה השמאלי (b)
-  const spectrum = (pair, markers, c, cls = '') => `<div class="spectrum ${cls}">
+  const spectrum = (pair, markers, c, cls = '') => (pair = pair || { a: '…', b: '…' }, `<div class="spectrum ${cls}">
     <span class="pole">${c.esc(pair.a)}</span>
     <div class="sbar">${markers}</div>
-    <span class="pole">${c.esc(pair.b)}</span></div>`;
+    <span class="pole">${c.esc(pair.b)}</span></div>`);
 
   const marker = (v, label, kind, delay = 0) =>
     `<div class="mk ${kind}" style="right:${v}%"><span class="pop" style="animation-delay:${delay}s">${label}</span></div>`;
@@ -93,13 +93,32 @@
           key,
           html: `<div class="center" style="gap:16px">
             <div class="muted">הרמז:</div><div class="big" style="font-size:2rem">״${c.esc(g.clue)}״</div>
-            <div class="spectrum phone"><span class="pole">${c.esc(g.pair.a)}</span><span class="pole">${c.esc(g.pair.b)}</span></div>
-            <input type="range" id="slider" min="0" max="100" value="50" dir="rtl">
+            <div class="spectrum phone"><span class="pole">${c.esc(g.pair?.a || '')}</span><span class="pole">${c.esc(g.pair?.b || '')}</span></div>
+            <div class="sl-track" id="slTrack"><div class="sl-fill"></div><div class="sl-thumb">📍</div></div>
+            <div class="muted" style="font-size:.85rem">גררו או הקישו על הפס</div>
             ${c.err}<button id="sendGuess">כאן! 📍</button>${c.timer}</div>`,
           mount(app) {
-            const s = app.querySelector('#slider');
-            const b = app.querySelector('#sendGuess');
-            if (b && s) b.onclick = () => c.act('guess', { value: Number(s.value) });
+            // פס מותאם במקום input range – עובד גם באייפון וגם ב-RTL. 0 = הקצה הימני
+            const tr = app.querySelector('#slTrack'), b = app.querySelector('#sendGuess');
+            if (!tr || !b) return;
+            let val = window._slVal?.round === g.round ? window._slVal.v : 50;
+            const th = tr.querySelector('.sl-thumb'), fill = tr.querySelector('.sl-fill');
+            const paint = () => { th.style.right = val + '%'; fill.style.width = val + '%'; window._slVal = { round: g.round, v: val }; };
+            const setFrom = x => {
+              const r = tr.getBoundingClientRect();
+              val = Math.max(0, Math.min(100, Math.round((r.right - x) / r.width * 100)));
+              paint();
+            };
+            let drag = false;
+            tr.addEventListener('pointerdown', e => { drag = true; try { tr.setPointerCapture(e.pointerId); } catch {} setFrom(e.clientX); e.preventDefault(); });
+            tr.addEventListener('pointermove', e => { if (drag) setFrom(e.clientX); });
+            const end = () => { drag = false; };
+            tr.addEventListener('pointerup', end); tr.addEventListener('pointercancel', end);
+            // גיבוי לדפדפנים ישנים בלי pointer events
+            tr.addEventListener('touchstart', e => { setFrom(e.touches[0].clientX); }, { passive: true });
+            tr.addEventListener('touchmove', e => { setFrom(e.touches[0].clientX); e.preventDefault(); }, { passive: false });
+            paint();
+            b.onclick = () => c.act('guess', { value: val });
           },
         };
       }
