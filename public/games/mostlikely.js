@@ -36,7 +36,7 @@ GAMES_UI.mostlikely = {
         <div class="muted">סיבוב ${g.round}/${g.totalRounds}</div>
         <div class="big">מי הכי סביר ש${c.esc(g.prompt)}?</div>${g.by ? `<div class="muted">✍️ שאלה של ${c.esc(g.by)}</div>` : ''}
         <div class="list">${(g.candidates || []).map(p =>
-          `<button class="opt" data-act="vote" data-payload="${c.esc(JSON.stringify({ target: p.id }))}">${c.esc(p.name)}</button>`).join('')}</div>
+          `<button class="opt" data-act="vote" data-payload="${c.esc(JSON.stringify({ target: p.id }))}">${c.esc(p.name)}${p.me ? ' <span class="muted">(אני 🙋)</span>' : ''}</button>`).join('')}</div>
         ${c.err}${c.timer}</div>` };
     }
     if (g.phase === 'result') {

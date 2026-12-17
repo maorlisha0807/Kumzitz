@@ -100,8 +100,7 @@ module.exports = {
     if (type !== 'vote' || g.phase !== 'voting') return { ok: false };
     if (g.votes.has(player.id)) return { ok: false, error: 'כבר הצבעת' };
     const target = room.players.get(payload.target);
-    if (!target) return { ok: false };
-    if (target.id === player.id) return { ok: false, error: 'אי אפשר להצביע לעצמך 😄' };
+    if (!target || target.kicked) return { ok: false };
     g.votes.set(player.id, target.id);
     g.voteAt.set(player.id, Date.now());
     api.broadcast();
@@ -117,9 +116,10 @@ module.exports = {
       v.done = [...g.votes.keys()];
       if (player) {
         v.myVote = g.votes.get(player.id) || null;
+        // כולם מועמדים – גם את/ה עצמך (וגם מי שהתנתק לרגע), חוץ ממי שהועף
         v.candidates = [...room.players.values()]
-          .filter(p => p.id !== player.id && p.connected)
-          .map(p => ({ id: p.id, name: p.name }));
+          .filter(p => !p.kicked)
+          .map(p => ({ id: p.id, name: p.name, me: p.id === player.id }));
       }
     }
     if (g.phase === 'result') {
