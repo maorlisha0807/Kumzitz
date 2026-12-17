@@ -259,7 +259,7 @@ function nightView(room) {
   }
   return {
     startedAt: n.startedAt,
-    games: n.games.map(x => ({ gameId: x.gameId, winner: x.top[0] || null })),
+    games: n.games.map(x => ({ gameId: x.gameId, winner: x.top[0] ? { ...x.top[0], avatar: avatarOf(x.top[0].name) || x.top[0].avatar } : null })),
     champion: champs[0] ? { name: champs[0], wins: n.wins[champs[0]] || 0, points: n.totals[champs[0]], avatar: avatarOf(champs[0]) } : null,
     board: champs.slice(0, 8).map(name => ({ name, wins: n.wins[name] || 0, points: n.totals[name], avatar: avatarOf(name) })),
     highlights: best.map(h => ({ gameId: h.gameId, text: h.text })),
