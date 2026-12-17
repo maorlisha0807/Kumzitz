@@ -24,7 +24,7 @@ window.tileHtml = (g, count, esc, cls = '', extra = '') => {
     <div class="nf-body">
       <div class="nf-name">${esc(g.name)}</div>
       <div class="nf-desc">${esc(g.desc)}</div>
-      <div class="nf-meta">👥 <bdi dir="ltr">${g.minPlayers}–${g.maxPlayers || 12}</bdi>${g.spicy ? ' · 🌶️ יש גרסה ספייסי' : ''}${locked ? ` · 🔒 צריך עוד ${g.minPlayers - count}` : ''}</div>
+      <div class="nf-meta">👥 <bdi dir="ltr">${g.minPlayers}–${g.maxPlayers || 15}</bdi>${g.spicy ? ' · 🌶️ יש גרסה ספייסי' : ''}${locked ? ` · 🔒 צריך עוד ${g.minPlayers - count}` : ''}</div>
       ${extra}
     </div>
   </div>`;

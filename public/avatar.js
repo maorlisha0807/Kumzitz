@@ -5,6 +5,7 @@
     ['#ff6b8b', '#ff3d6e'], ['#ffb02e', '#ff7a1a'], ['#ffd84a', '#ffb627'], ['#5de08e', '#22b573'],
     ['#3ee0c8', '#14a9b8'], ['#5aa9ff', '#2f6bff'], ['#9b7bff', '#6a3dff'], ['#e07bff', '#b03dff'],
     ['#ff8a5c', '#e8503a'], ['#a3e35a', '#5cb82a'], ['#7ae0ff', '#3aa0ff'], ['#ff9ed8', '#ff5cb8'],
+    ['#c7f464', '#8bc34a'], ['#ffd6a5', '#ff9f68'], ['#b39ddb', '#7e57c2'],
   ];
   const INK = '#1b1035';
 

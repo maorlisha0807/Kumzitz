@@ -14,7 +14,7 @@ const { normalize } = require('./lib/util');
 // ---------- הגדרות ----------
 const PORT = Number(process.env.PORT) || 3000;
 const SCALE = Number(process.env.TIME_SCALE) || 1; // לבדיקות: 0.1 = כל הטיימרים מהירים פי 10
-const MAX_PLAYERS = 12;
+const MAX_PLAYERS = 15;
 
 // ---------- המשחקים ----------
 // כל משחק הוא מודול בתיקייה games/ עם: id, name, emoji, desc, minPlayers, start, action, view, playerLeft
@@ -45,7 +45,7 @@ const TIME_OPTIONS = [0.5, 0.75, 1, 1.5, 2];
 const clampTime = t => (TIME_OPTIONS.includes(Number(t)) ? Number(t) : 1);
 const MAIN_PHASE_MIN_MS = 20_000; // טיימרים מהאורך הזה ומעלה הם שלבי תשובה, והם מושפעים מבחירת הזמן
 const LOBBY_GRACE_MS = 90_000;    // מי שהתנתק בלובי נשאר בחדר דקה וחצי, כדי שיוכל לחזור
-const AVATAR = { colors: 12, eyes: 7, mouths: 7, tops: 9 }; // tops 9–11 שמורים לאוואטארים מיוחדים
+const AVATAR = { colors: 15, eyes: 7, mouths: 7, tops: 9 }; // tops 9–11 שמורים לאוואטארים מיוחדים
 const COUNTDOWN_MS = 3_600;        // הקפצה + 3, 2, 1
 const RANDOM_SPIN_MS = 1_600;      // "מכונת מזל" לפני משחק אקראי
 const clampRounds = (game, n) => {
