@@ -79,8 +79,10 @@
 
 
     /* על הסקאלה */
-    .spectrum { display: grid; grid-template-columns: auto 1fr auto; gap: 2vw; align-items: center; width: min(1200px, 90vw); }
-    .spectrum .pole { font-size: 3.2vh; font-weight: 800; color: var(--sun); max-width: 18vw; }
+    .spectrum { display: grid; grid-template-columns: fit-content(18vw) minmax(45vw, 1fr) fit-content(18vw); gap: 2vw; align-items: center; width: min(1200px, 90vw); flex-shrink: 0; }
+    .spectrum .pole { font-size: 3.2vh; font-weight: 800; color: var(--sun); min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+    .spectrum .pole:first-child { text-align: left; }
+    .spectrum .pole:last-child { text-align: right; }
     .sbar { position: relative; height: 5vh; border-radius: 999px; background: linear-gradient(to left, #3a7bff, #3ee0a8, #ffc94a, #ff7a3d, #ff5c8a); }
     .spectrum.big .sbar { height: 7vh; margin: 7vh 0 2vh; }
     .mk { position: absolute; top: 50%; transform: translate(50%, -50%); }

@@ -38,9 +38,12 @@
     details summary { cursor: pointer; padding: 10px; }
     .tt-row { display: flex; gap: 6px; align-items: center; justify-content: flex-start; font-weight: 600; color: var(--muted); font-size: .9rem; margin-top: 6px; }
     .tt-row input { width: auto; }
-    .spectrum.phone { display: flex; justify-content: space-between; font-weight: 800; color: var(--sun); gap: 8px; }
-    .spectrum.phone .sbar { position: relative; height: 26px; border-radius: 999px; flex: 1; background: linear-gradient(to left, #3a7bff, #3ee0a8, #ffc94a, #ff7a3d, #ff5c8a); }
-    .spectrum.phone { align-items: center; }
+    /* הקצוות מעל הפס, והפס תמיד ברוחב מלא – גם כשהקצוות ארוכים */
+    .spectrum.phone { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "a b" "bar bar"; gap: 10px 14px; width: 100%; align-items: end; font-weight: 800; color: var(--sun); }
+    .spectrum.phone .pole { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+    .spectrum.phone .pole:first-child { grid-area: a; text-align: right; }
+    .spectrum.phone .pole:last-child { grid-area: b; text-align: left; }
+    .spectrum.phone .sbar { grid-area: bar; position: relative; height: 26px; border-radius: 999px; width: 100%; background: linear-gradient(to left, #3a7bff, #3ee0a8, #ffc94a, #ff7a3d, #ff5c8a); }
     .spectrum.phone .mk { position: absolute; top: 50%; transform: translate(50%, -50%); font-size: 1.6rem; }
     .spectrum.phone .mk span { display: block; }
     .sl-track { position: relative; width: 100%; height: 56px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
