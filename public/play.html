@@ -28,10 +28,14 @@
     .pad { width: 100%; aspect-ratio: 1; background: #fff; border-radius: var(--radius); touch-action: none; display: block; }
     .pad.view { width: 78%; margin: 0 auto; }
     .colors { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; justify-items: center; width: 100%; }
-    .tools { display: flex; gap: 6px; justify-content: center; align-items: center; }
-    .tool { width: 44px; height: 44px; padding: 0; border-radius: 12px; background: rgba(255,255,255,.12); box-shadow: none; font-size: 22px; border: 3px solid transparent; display: grid; place-items: center; }
+    .tools { display: flex; gap: 5px; justify-content: center; align-items: center; }
+    .tool { width: 40px; height: 40px; padding: 0; border-radius: 12px; background: rgba(255,255,255,.12); box-shadow: none; font-size: 22px; border: 3px solid transparent; display: grid; place-items: center; }
     .tool.active { border-color: var(--sun); background: rgba(255,201,74,.18); }
     .tool.size i { display: block; border-radius: 50%; background: #fff; }
+    .spec-panel { width: 100%; display: grid; gap: 6px; }
+    .spec { width: 100%; height: 150px; border-radius: 14px; touch-action: none; display: block; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+    .spec-row { display: flex; align-items: center; gap: 10px; justify-content: center; font-size: .85rem; }
+    .spec-now { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 3px var(--sun); }
     .tsep { width: 2px; height: 30px; background: rgba(255,255,255,.2); margin: 0 4px; }
     .color { width: 32px; height: 32px; padding: 0; border-radius: 50%; box-shadow: none; border: 3px solid transparent; font-size: 16px; }
     .color.active { border-color: var(--sun); transform: scale(1.15); }

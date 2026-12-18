@@ -55,8 +55,13 @@
               <button type="button" class="tool active" data-tool="pen" aria-label="מכחול">🖌️</button>
               <button type="button" class="tool" data-tool="fill" aria-label="מילוי">🪣</button>
               <button type="button" class="tool" data-tool="erase" aria-label="מחק">🧽</button>
+              <button type="button" class="tool" data-spectrum aria-label="כל הצבעים">🌈</button>
               <span class="tsep"></span>
               ${SIZES.map((w, i) => `<button type="button" class="tool size ${i === 1 ? 'active' : ''}" data-size="${i}" aria-label="עובי"><i style="width:${8 + i * 9}px;height:${8 + i * 9}px"></i></button>`).join('')}
+            </div>
+            <div class="spec-panel" hidden>
+              <canvas class="spec"></canvas>
+              <div class="spec-row"><span class="spec-now"></span><span class="muted">גררו על הקשת כדי לבחור כל צבע</span></div>
             </div>
             <div class="colors">${COLORS.map((col, i) =>
               `<button type="button" class="color ${i === 0 ? 'active' : ''}" data-color="${col}" style="background:${col}" aria-label="צבע"></button>`).join('')}</div>
@@ -128,6 +133,42 @@
       size = +b.dataset.size;
       app.querySelectorAll('[data-size]').forEach(x => x.classList.toggle('active', x === b));
     });
+    // 🌈 גלגל צבעים רחב: כל הגוונים לרוחב, מבהיר למעלה ומכהה למטה
+    const panel = app.querySelector('.spec-panel'), spec = app.querySelector('canvas.spec'), now = app.querySelector('.spec-now');
+    const specBtn = app.querySelector('[data-spectrum]');
+    const paintSpectrum = () => {
+      const dpr = window.devicePixelRatio || 1;
+      spec.width = Math.round(spec.clientWidth * dpr); spec.height = Math.round(spec.clientHeight * dpr);
+      const x = spec.getContext('2d', { willReadFrequently: true }), W = spec.width, H = spec.height;
+      const hue = x.createLinearGradient(0, 0, W, 0);
+      ['#ff0000', '#ff8000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#8000ff', '#ff00ff', '#ff0000'].forEach((col, i, a) => hue.addColorStop(i / (a.length - 1), col));
+      x.fillStyle = hue; x.fillRect(0, 0, W, H);
+      const shade = x.createLinearGradient(0, 0, 0, H);
+      shade.addColorStop(0, 'rgba(255,255,255,1)'); shade.addColorStop(0.12, 'rgba(255,255,255,.85)'); shade.addColorStop(0.5, 'rgba(255,255,255,0)');
+      shade.addColorStop(0.5, 'rgba(0,0,0,0)'); shade.addColorStop(0.9, 'rgba(0,0,0,.85)'); shade.addColorStop(1, 'rgba(0,0,0,1)');
+      x.fillStyle = shade; x.fillRect(0, 0, W, H);
+    };
+    const pickAt = e => {
+      const r = spec.getBoundingClientRect();
+      const px = Math.max(0, Math.min(spec.width - 1, Math.round((e.clientX - r.left) / r.width * spec.width)));
+      const py = Math.max(0, Math.min(spec.height - 1, Math.round((e.clientY - r.top) / r.height * spec.height)));
+      const d = spec.getContext('2d').getImageData(px, py, 1, 1).data;
+      color = '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('');
+      now.style.background = color;
+      app.querySelectorAll('[data-color]').forEach(x => x.classList.remove('active'));
+      if (tool === 'erase') { tool = 'pen'; app.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('active', x.dataset.tool === 'pen')); }
+    };
+    if (specBtn) specBtn.onclick = () => {
+      panel.hidden = !panel.hidden;
+      specBtn.classList.toggle('active', !panel.hidden);
+      if (!panel.hidden) { paintSpectrum(); now.style.background = color; }
+    };
+    if (spec) {
+      let dragging = false;
+      spec.onpointerdown = e => { e.preventDefault(); dragging = true; spec.setPointerCapture(e.pointerId); pickAt(e); };
+      spec.onpointermove = e => { if (dragging) pickAt(e); };
+      spec.onpointerup = spec.onpointercancel = () => { dragging = false; };
+    }
     const clear = app.querySelector('[data-clear]');
     if (clear) clear.onclick = () => { Board.clear(); c.act('clear', {}); };
     const undo = app.querySelector('[data-undo]');

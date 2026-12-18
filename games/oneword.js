@@ -1,4 +1,4 @@
-// מילה אחת – שחקן אחד מנחש מילה סודית. כל השאר כותבים רמז של מילה אחת.
+// בקיצור – שחקן אחד מנחש מילה סודית. כל השאר כותבים רמז קצר: מילה אחת או שתיים.
 // רמזים זהים מתאחדים לכרטיס אחד משותף, וכל מי שכתב אותו מקבל עליו נקודות.
 const { normalize } = require('../lib/util');
 const WORDS = require('../data/oneword.json');
@@ -11,7 +11,7 @@ const REVEAL_MS = 8_000;
 const SCORES_MS = 6_000;
 const POINTS_GUESSER = 400;
 const POINTS_CLUE = 200;
-const MAX_LEN = 18;
+const MAX_LEN = 26;
 
 const mult = g => (g.turn === g.total ? 2 : 1);
 const word = g => g.word && (g.word.word || g.word);
@@ -109,9 +109,9 @@ function check(room, api) {
 
 module.exports = {
   id: 'oneword',
-  name: 'מילה אחת',
-  emoji: '☝️',
-  desc: 'כולם נותנים רמז של מילה אחת למנחש. רמזים זהים מתאחדים לרמז משותף',
+  name: 'בקיצור',
+  emoji: '🤏',
+  desc: 'כולם נותנים למנחש רמז קצר, מילה או שתיים. רמזים זהים מתאחדים לרמז משותף',
   minPlayers: 3,
   rounds: { min: 3, max: 16, def: 8, label: 'מילים לנחש' },
   spicy: true,
@@ -130,10 +130,11 @@ module.exports = {
       if (player.id === g.guesser) return { ok: false, error: 'את/ה המנחש/ת 🙈' };
       const text = String(payload.text || '').trim().replace(/\s+/g, ' ');
       if (!text) return { ok: false, error: 'צריך לכתוב רמז' };
-      if (text.includes(' ')) return { ok: false, error: 'רק מילה אחת! ☝️' };
+      if (text.split(' ').length > 2) return { ok: false, error: 'בקיצור! עד שתי מילים 🤏' };
       if (text.length > MAX_LEN) return { ok: false, error: 'מילה ארוכה מדי' };
-      const w = loose(g.word.word || g.word), t = loose(text);
-      if (t === w || (w.length >= 3 && t.includes(w)) || (t.length >= 3 && w.includes(t))) return { ok: false, error: 'אסור לכתוב את המילה עצמה 😉' };
+      const w = loose(g.word.word || g.word);
+      const bad = [text, ...text.split(' ')].map(loose).some(t => t === w || (w.length >= 3 && t.includes(w)) || (t.length >= 3 && w.includes(t)));
+      if (bad) return { ok: false, error: 'אסור לכתוב את המילה עצמה 😉' };
       g.clues.set(player.id, text);
       api.broadcast();
       check(room, api);

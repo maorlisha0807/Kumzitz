@@ -1,4 +1,4 @@
-// מילה אחת – תצוגות למסך הראשי ולטלפון
+// בקיצור – תצוגות למסך הראשי ולטלפון
 GAMES_UI.oneword = {
   host(g, c, s) {
     const who = s.players.find(p => p.id === g.guesser);
@@ -7,7 +7,7 @@ GAMES_UI.oneword = {
     if (g.phase === 'clue') {
       return `${head}<div class="ow-guesser pop">${face}<div class="question">${c.esc(g.guesserName)} מנחש/ת!</div></div>
         <div class="question" style="font-size:3.4vh">🙈 ${c.esc(g.guesserName)}, לא להציץ בטלפונים של אחרים</div>
-        <div class="muted hint">כולם כותבים רמז של מילה אחת. כתבתם אותו רמז? הוא יופיע פעם אחת, משותף לכולכם</div>
+        <div class="muted hint">כולם כותבים רמז קצר, מילה או שתיים. כתבתם אותו רמז? הוא יופיע פעם אחת, משותף לכולכם</div>
         ${c.timer()}${c.chips(g.done)}`;
     }
     if (g.phase === 'check' || g.phase === 'guess') {
@@ -36,13 +36,13 @@ GAMES_UI.oneword = {
           <div class="muted">כולם כותבים לך רמזים. בינתיים, לא להציץ 😄</div>${c.timer}</div>` };
       }
       if (g.myClue) {
-        return { key, html: `<div class="center"><div class="emoji">☝️</div><div class="big">הרמז שלך: ${c.esc(g.myClue)}</div>
+        return { key, html: `<div class="center"><div class="emoji">🤏</div><div class="big">הרמז שלך: ${c.esc(g.myClue)}</div>
           <div class="muted">מחכים לשאר הרמזים…</div>${c.timer}</div>` };
       }
       return { key, html: `<div class="center">${tag}
         <div class="muted">המילה הסודית (אל תראו ל${c.esc(g.guesserName)}!)</div>
         <div class="ow-secret">${c.esc(g.word)}</div>
-        <form data-act="clue"><input data-keep="clue" maxlength="18" placeholder="רמז של מילה אחת" autocomplete="off">
+        <form data-act="clue"><input data-keep="clue" maxlength="26" placeholder="רמז קצר: מילה או שתיים" autocomplete="off">
           <button type="submit">שליחה</button></form>
         <div class="muted" style="font-size:.9rem">אם מישהו כתב בדיוק כמוך, הרמז יהיה משותף לשניכם 🤝</div>
         ${c.err}${c.timer}</div>` };
