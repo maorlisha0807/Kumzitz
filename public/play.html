@@ -133,6 +133,16 @@
     .spy-hint { margin: 6px auto; background: rgba(255,201,74,.18); color: var(--sun); font-weight: 800; border-radius: 12px; padding: 6px 14px; display: inline-block; }
     .spy-mini { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; font-size: .9rem; }
     .spy-mini span { background: rgba(255,255,255,.1); border-radius: 999px; padding: 4px 10px; }
+    .av-prev { display: grid; place-items: center; }
+    .av-tabs { display: flex; gap: 6px; overflow-x: auto; justify-content: center; flex-wrap: wrap; }
+    .av-tabs button { padding: 8px 12px; font-size: .9rem; background: rgba(255,255,255,.1); box-shadow: none; }
+    .av-tabs button.on { background: var(--sun); color: #1b1035; }
+    .av-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; max-height: 38vh; overflow-y: auto; padding: 4px; }
+    .av-opt { padding: 4px; aspect-ratio: 1; display: grid; place-items: center; background: rgba(255,255,255,.08); box-shadow: none; border: 3px solid transparent; border-radius: 16px; position: relative; }
+    .av-opt svg { width: 100%; height: auto; }
+    .av-opt.on { border-color: var(--sun); background: rgba(255,201,74,.16); }
+    .av-opt.taken { opacity: .35; }
+    .av-opt.taken::after { content: '🔒'; position: absolute; font-size: 18px; bottom: 2px; left: 4px; }
     .row3 { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
     .row3 button { padding: 10px 12px; font-size: .95rem; }
     .others { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: center; }
@@ -188,6 +198,7 @@
   </div>
   <div id="recapSheet" class="sheet" hidden><div class="sheet-card" id="recapCard"></div></div>
   <div id="playersSheet" class="sheet" hidden><div class="sheet-card" id="playersCard"></div></div>
+  <div id="avSheet" class="sheet" hidden><div class="sheet-card" id="avCard"></div></div>
   <div id="offline" class="offline" hidden>📡 החיבור נפל, מתחברים מחדש…</div>
 
   <script src="/socket.io/socket.io.js"></script>
@@ -313,6 +324,40 @@
     const playersSheet = document.getElementById('playersSheet');
     let kickArm = null; // 'kick:<id>' או 'vip:<id>' – לחיצה ראשונה מבקשת אישור
     playersSheet.onclick = e => { if (e.target === playersSheet) { playersSheet.hidden = true; kickArm = null; } };
+    // ---------- עורך אוואטאר: בוחרים כל חלק בעצמכם ----------
+    const avSheet = document.getElementById('avSheet');
+    let avTab = 'c', avErr = '';
+    const AV_TABS = [['c', '🎨 צבע'], ['b', '🫧 גוף'], ['e', '👀 עיניים'], ['m', '👄 פה'], ['t', '🎩 אביזר']];
+    avSheet.onclick = e => { if (e.target === avSheet) avSheet.hidden = true; };
+    function openAvatarEditor() { avSheet.hidden = false; avErr = ''; SFX.fx.tap(); renderAvatarEditor(); }
+    function renderAvatarEditor() {
+      if (avSheet.hidden || !state || !state.me) return;
+      const a = state.me.avatar || {}, N = window.AVATAR_COUNTS;
+      const count = { c: N.colors, b: N.bodies, e: N.eyes, m: N.mouths }[avTab];
+      const opts = avTab === 't' ? (state.me.tops || []) : [...Array(count).keys()];
+      const taken = new Set(state.players.filter(p => p.id !== state.me.id).map(p => p.avatar?.c));
+      const card = document.getElementById('avCard');
+      const scroll = card.querySelector('.av-grid')?.scrollTop || 0;
+      card.innerHTML = `
+        <div class="av-prev">${avatarSvg(a, 120)}</div>
+        <div class="av-tabs">${AV_TABS.map(([k, label]) => `<button class="${k === avTab ? 'on' : ''}" data-tab="${k}">${label}</button>`).join('')}</div>
+        <div class="av-grid">${opts.map(v => {
+          const busy = avTab === 'c' && taken.has(v);
+          return `<button class="av-opt ${a[avTab] === v ? 'on' : ''} ${busy ? 'taken' : ''}" data-v="${v}" ${busy ? 'disabled' : ''}>${avatarSvg({ ...a, [avTab]: v }, 56)}</button>`;
+        }).join('')}</div>
+        ${avTab === 'c' ? '<div class="muted" style="font-size:.8rem">צבעים שחברים כבר בחרו נעולים 🔒</div>' : ''}
+        ${avTab === 't' && state.me.wins < 5 ? '<div class="muted" style="font-size:.8rem">🏆 ניצחונות פותחים אביזרים מיוחדים</div>' : ''}
+        ${avErr ? `<div class="error">${esc(avErr)}</div>` : ''}
+        <button data-done>סיום ✓</button>`;
+      card.querySelector('.av-grid').scrollTop = scroll;
+      card.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { avTab = b.dataset.tab; avErr = ''; SFX.fx.tap(); renderAvatarEditor(); });
+      card.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+        socket.emit('player:avatarSet', { part: avTab, value: +b.dataset.v }, r => { avErr = r && !r.ok ? (r.error || '') : ''; if (avErr) renderAvatarEditor(); });
+        SFX.fx.pop();
+      });
+      card.querySelector('[data-done]').onclick = () => { avSheet.hidden = true; };
+    }
+
     function renderPlayers() {
       if (playersSheet.hidden || !state || !state.me) return;
       const s = state;
@@ -320,7 +365,7 @@
         <div class="big">👥 השחקנים בחדר</div>
         <div class="plist">${s.players.map(p => `<div class="prow">${avatarSvg(p.avatar)}
           <div class="nm">${esc(p.name)}${p.id === s.vipId ? ' 👑' : ''}<small>${p.id === s.me.id ? 'זה/זאת את/ה' : p.connected ? 'מחובר/ת' : '📡 מנותק/ת, יכול/ה לחזור'}</small></div>
-          ${p.id === s.me.id ? '<div class="pbtns"><button class="secondary" data-reroll>🎲</button><button class="secondary" data-retop>🎩</button><button class="secondary" data-recolor>🎨</button></div>'
+          ${p.id === s.me.id ? '<div class="pbtns"><button class="secondary" data-avedit>✏️ עיצוב</button></div>'
             : s.me.isVip ? `<div class="pbtns">
                 ${p.connected ? `<button class="${kickArm === 'vip:' + p.id ? 'gold' : 'secondary'}" data-arm="vip:${p.id}">${kickArm === 'vip:' + p.id ? 'בטוח? להעביר' : '👑 VIP'}</button>` : ''}
                 <button class="${kickArm === 'kick:' + p.id ? 'warn' : 'secondary'}" data-arm="kick:${p.id}">${kickArm === 'kick:' + p.id ? 'בטוח? להוציא' : '🚪 הוצאה'}</button></div>` : ''}
@@ -336,9 +381,7 @@
         if (act === 'kick') send('vip:kick', { playerId: id });
         else { send('vip:transfer', { playerId: id }); playersSheet.hidden = true; pick = null; }
       });
-      card.querySelectorAll('[data-reroll]').forEach(b => b.onclick = () => { send('player:avatar'); SFX.fx.pop(); });
-      card.querySelectorAll('[data-retop]').forEach(b => b.onclick = () => { send('player:top'); SFX.fx.pop(); });
-      card.querySelectorAll('[data-recolor]').forEach(b => b.onclick = () => { send('player:color'); SFX.fx.tap(); });
+      card.querySelectorAll('[data-avedit]').forEach(b => b.onclick = () => { playersSheet.hidden = true; openAvatarEditor(); });
       card.querySelector('[data-close]').onclick = () => { playersSheet.hidden = true; kickArm = null; };
     }
 
@@ -348,6 +391,7 @@
       if (s.g) Board.sync(s.g, !!s.g.isDrawer);
       render();
       renderPlayers();
+      renderAvatarEditor();
     });
     socket.on('draw:seg', seg => Board.applySeg(seg));
     socket.on('draw:clear', () => Board.clear());
@@ -416,7 +460,7 @@
           return { key: ['lobby', false, count, s.focus, av, !!s.night, s.me.unlocks?.length, JSON.stringify(s.players.map(p => [p.avatar, p.connected]))].join('|'),
             html: `<div class="center" style="gap:12px"><div class="big">את/ה בפנים! 🔥</div>
               <div class="myav">${avatarSvg(s.me.avatar, 150).replace('class="av"', `class="av ${av !== lastAv ? 'pop' : ''}"`)}
-                <div class="row3"><button class="secondary" data-reroll>🎲 פרצוף</button><button class="secondary" data-retop>🎩 אביזר</button><button class="secondary" data-recolor>🎨 צבע</button></div></div>
+                <div class="row3"><button class="secondary" data-avedit>✏️ לעצב את האוואטאר</button><button class="secondary" data-reroll aria-label="אקראי">🎲</button></div></div>
               <div class="others">${s.players.filter(p => p.id !== s.me.id).map(p => `<span class="${p.connected ? '' : 'off'}">${avatarSvg(p.avatar, 38)}</span>`).join('')}</div>
               ${s.me.unlocks?.length ? `<div class="unlock">🔓 פתחת אוואטאר מיוחד: ${esc(s.me.unlocks[s.me.unlocks.length - 1])} (${s.me.wins === 1 ? 'ניצחון אחד' : s.me.wins + ' ניצחונות'})</div>` : ''}
               <div class="muted">${vipName} 👑 בוחר/ת משחק…</div>
@@ -425,8 +469,7 @@
             mount: () => {
               lastAv = av;
               app.querySelectorAll('[data-reroll]').forEach(b => b.onclick = () => { send('player:avatar'); SFX.fx.pop(); });
-              app.querySelectorAll('[data-retop]').forEach(b => b.onclick = () => { send('player:top'); SFX.fx.pop(); });
-              app.querySelectorAll('[data-recolor]').forEach(b => b.onclick = () => { send('player:color'); SFX.fx.tap(); });
+              app.querySelectorAll('[data-avedit]').forEach(b => b.onclick = openAvatarEditor);
             } };
         }
         // ה-VIP: קרוסלה עם החלקה, ואחרי בחירה – כמה סיבובים
