@@ -1,5 +1,5 @@
 // מילה אחת – שחקן אחד מנחש מילה סודית. כל השאר כותבים רמז של מילה אחת.
-// רמזים זהים נמחקים! לכן כדאי לחשוב על רמז מקורי, אבל לא מוזר מדי.
+// רמזים זהים מתאחדים לכרטיס אחד משותף, וכל מי שכתב אותו מקבל עליו נקודות.
 const { normalize } = require('../lib/util');
 const WORDS = require('../data/oneword.json');
 const SPICY = require('../data/oneword_spicy.json'); // מצב 🌶️ 18+
@@ -20,6 +20,8 @@ const loose = s => normalize(s).replace(/\s/g, '').replace(/^ה(?=..)/, '');
 
 function nextTurn(room, api) {
   const g = room.g;
+  const joined = api.release();
+  for (const id of joined) if (!g.order.includes(id)) g.order.push(id);
   g.turn++;
   const active = api.active();
   if (g.turn > g.total || active.length < 2) {
@@ -46,11 +48,15 @@ function nextTurn(room, api) {
 
 function toCheck(room, api) {
   const g = room.g;
-  // מוחקים רמזים זהים
-  const count = new Map();
-  for (const c of g.clues.values()) count.set(loose(c), (count.get(loose(c)) || 0) + 1);
-  g.list = [...g.clues].map(([id, text]) => ({ id, name: api.name(id) || '?', text, cancelled: count.get(loose(text)) > 1 }));
-  g.list.sort((a, b) => a.cancelled - b.cancelled);
+  // רמזים זהים מתאחדים: כרטיס אחד עם כל מי שכתב אותו
+  const groups = new Map();
+  for (const [id, text] of g.clues) {
+    const k = loose(text);
+    if (!groups.has(k)) groups.set(k, { text, ids: [], names: [] });
+    const gr = groups.get(k);
+    gr.ids.push(id); gr.names.push(api.name(id) || '?');
+  }
+  g.list = [...groups.values()].sort((a, b) => b.ids.length - a.ids.length);
   g.phase = 'check';
   api.timer(CHECK_MS, () => toGuess(room, api));
   api.broadcast();
@@ -71,17 +77,15 @@ function toReveal(room, api) {
     const pts = api.speed(POINTS_GUESSER * mult(g), g.phaseAt, GUESS_MS, g.guessAt);
     g.gains.set(g.guesser, pts);
     api.addScore(g.guesser, pts);
-    for (const c of g.list) {
-      if (c.cancelled) continue;
-      g.gains.set(c.id, POINTS_CLUE * mult(g));
-      api.addScore(c.id, POINTS_CLUE * mult(g));
+    for (const c of g.list) for (const id of c.ids) {
+      g.gains.set(id, POINTS_CLUE * mult(g));
+      api.addScore(id, POINTS_CLUE * mult(g));
     }
     g.wins++;
-    const kept = g.list.filter(c => !c.cancelled).length;
-    if (kept <= 2) api.highlight(`${api.name(g.guesser)} ניחש/ה "${word(g)}" מ${kept === 1 ? 'רמז אחד בלבד' : 'שני רמזים בלבד'} 🤯`, 1.8);
+    if (g.list.length <= 2) api.highlight(`${api.name(g.guesser)} ניחש/ה "${word(g)}" מ${g.list.length === 1 ? 'רמז אחד בלבד' : 'שני רמזים בלבד'} 🤯`, 1.8);
   }
-  const dup = g.list.filter(c => c.cancelled).length;
-  if (dup >= 3) api.highlight(`${dup} שחקנים כתבו את אותו רמז למילה "${word(g)}" 🙈`, dup * 0.6);
+  const big = g.list.find(c => c.ids.length >= 3);
+  if (big) api.highlight(`${big.ids.length} שחקנים כתבו בדיוק אותו רמז ל"${word(g)}": "${big.text}" 🤝`, big.ids.length * 0.6);
   g.phase = 'reveal';
   api.timer(REVEAL_MS, () => {
     if (g.turn % 4 === 0 && g.turn < g.total) {
@@ -107,7 +111,7 @@ module.exports = {
   id: 'oneword',
   name: 'מילה אחת',
   emoji: '☝️',
-  desc: 'כולם נותנים רמז של מילה אחת למנחש. אבל רמזים זהים נמחקים!',
+  desc: 'כולם נותנים רמז של מילה אחת למנחש. רמזים זהים מתאחדים לרמז משותף',
   minPlayers: 3,
   rounds: { min: 3, max: 16, def: 8, label: 'מילים לנחש' },
   spicy: true,
@@ -164,16 +168,14 @@ module.exports = {
       v.isGuesser = player.id === g.guesser;
       v.myClue = g.clues?.get(player.id) || null;
     }
-    // בשלב הבדיקה ובניחוש: הרמזים שנשארו גלויים, והמחוקים מוסתרים (רק כמה)
+    // בשלב הבדיקה ובניחוש: כל הרמזים, כשרמזים זהים מוצגים ככרטיס משותף
     if (['check', 'guess'].includes(g.phase)) {
-      v.clues = g.list.filter(c => !c.cancelled).map(c => ({ name: c.name, text: c.text }));
-      v.cancelled = g.list.filter(c => c.cancelled).length;
-      // מי שכתב רמז רואה אם הוא נמחק
-      if (player) { const mine = g.list.find(c => c.id === player.id); v.myCancelled = !!mine?.cancelled; }
+      v.clues = g.list.map(c => ({ names: c.names, text: c.text }));
+      if (player) { const mine = g.list.find(c => c.ids.includes(player.id)); v.myShared = mine && mine.ids.length > 1 ? mine.names.filter(n => n !== player.name) : null; }
     }
     if (g.phase === 'reveal') {
       v.word = word;
-      v.all = g.list.map(c => ({ name: c.name, text: c.text, cancelled: c.cancelled }));
+      v.all = g.list.map(c => ({ names: c.names, text: c.text }));
       v.guess = g.guess;
       v.correct = g.correct;
       if (player) v.myGain = g.gains.get(player.id) || 0;

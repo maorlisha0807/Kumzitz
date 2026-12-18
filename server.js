@@ -45,7 +45,9 @@ const TIME_OPTIONS = [0.5, 0.75, 1, 1.5, 2];
 const clampTime = t => (TIME_OPTIONS.includes(Number(t)) ? Number(t) : 1);
 const MAIN_PHASE_MIN_MS = 20_000; // טיימרים מהאורך הזה ומעלה הם שלבי תשובה, והם מושפעים מבחירת הזמן
 const LOBBY_GRACE_MS = 90_000;    // מי שהתנתק בלובי נשאר בחדר דקה וחצי, כדי שיוכל לחזור
-const AVATAR = { colors: 15, eyes: 7, mouths: 7, tops: 9 }; // tops 9–11 שמורים לאוואטארים מיוחדים
+const AVATAR = { colors: 27, eyes: 13, mouths: 10, bodies: 6 };
+// אביזרים רגילים (9–11 שמורים לאביזרים מיוחדים שנפתחים בניצחונות)
+const REG_TOPS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 const COUNTDOWN_MS = 3_600;        // הקפצה + 3, 2, 1
 const RANDOM_SPIN_MS = 1_600;      // "מכונת מזל" לפני משחק אקראי
 const clampRounds = (game, n) => {
@@ -118,7 +120,13 @@ function api(room) {
     broadcast: () => broadcast(room),
     timer: (ms, fn) => setTimer(room, ms, fn),
     clearTimer: () => clearTimer(room),
-    active: () => connectedPlayers(room),
+    active: () => connectedPlayers(room).filter(p => !p.late),
+    // מי שהצטרף באמצע משחק נכנס לפעולה בתחילת הסיבוב הבא. מחזיר את מי שנכנס עכשיו
+    release: () => {
+      const ids = [];
+      for (const p of room.players.values()) if (p.late) { p.late = false; ids.push(p.id); }
+      return ids;
+    },
     player: id => room.players.get(id),
     name: id => room.players.get(id)?.name,
     addScore: (id, n) => { const p = room.players.get(id); if (p) p.score += n; },
@@ -185,7 +193,7 @@ const unlockedTops = (room, name) => SPECIAL_TOPS.filter(x => winsOf(room, name)
 function newAvatar(room, keepColor, name, best = false) {
   const r = n => Math.floor(Math.random() * n);
   const special = name ? unlockedTops(room, name).map(x => x.t) : [];
-  const tops = [...Array(AVATAR.tops).keys(), ...special];
+  const tops = [...REG_TOPS, ...special];
   const t = best && special.length ? special[special.length - 1] : tops[r(tops.length)];
   const used = new Set([...room.players.values()].map(p => p.avatar?.c));
   let c = keepColor;
@@ -193,7 +201,7 @@ function newAvatar(room, keepColor, name, best = false) {
     const free = [...Array(AVATAR.colors).keys()].filter(i => !used.has(i));
     c = free.length ? free[r(free.length)] : r(AVATAR.colors);
   }
-  return { c, e: r(AVATAR.eyes), m: r(AVATAR.mouths), t, b: r(3) };
+  return { c, e: r(AVATAR.eyes), m: r(AVATAR.mouths), t, b: r(AVATAR.bodies) };
 }
 
 const visible = room => [...room.players.values()].filter(p => !p.kicked);
@@ -223,7 +231,7 @@ function view(room, player) {
   };
   if (room.phase === 'playing' && room.g) v.g = GAMES[room.gameId].view(room, player || null);
   if (player) {
-    v.me = { id: player.id, name: player.name, score: player.score, isVip: room.vipId === player.id, avatar: player.avatar,
+    v.me = { id: player.id, name: player.name, score: player.score, isVip: room.vipId === player.id, avatar: player.avatar, late: !!player.late,
       unlocks: unlockedTops(room, player.name).map(x => x.name), wins: winsOf(room, player.name) };
     if (room.compose) v.me.composed = room.compose.done.has(player.id);
   }
@@ -286,6 +294,7 @@ function startGame(room, o, customItems = []) {
   room.pack = o.pack || null;
   room.custom = !!o.custom;
   room.phase = 'playing';
+  for (const p of room.players.values()) p.late = false;
   room.countdown = null;
   room.compose = null;
   for (const p of room.players.values()) p.score = 0;
@@ -328,6 +337,7 @@ function backToMenu(room) {
   if (room.g && GAMES[room.gameId]?.stop) GAMES[room.gameId].stop(room);
   room.phase = 'lobby';
   room.g = null;
+  for (const p of room.players.values()) p.late = false;
   room.countdown = null;
   room.compose = null;
   room.spicy = false;
@@ -405,14 +415,14 @@ io.on('connection', socket => {
     const same = [...room.players.values()].find(p => normalize(p.name) === normalize(clean));
     if ((same && same.kicked) || room.bannedNames.has(normalize(clean))) return reply(ack, { ok: false, error: 'השם הזה הוצא מהחדר 🚪' });
     if (same && !same.connected) return reclaim(same);
-    if (room.phase !== 'lobby') return reply(ack, { ok: false, error: 'יש משחק באמצע – חכו שייגמר' });
     if (room.players.size >= MAX_PLAYERS) return reply(ack, { ok: false, error: `החדר מלא (${MAX_PLAYERS} שחקנים)` });
     if ([...room.players.values()].some(p => normalize(p.name) === normalize(clean))) {
       return reply(ack, { ok: false, error: 'השם הזה כבר תפוס' });
     }
 
     const id = crypto.randomUUID();
-    room.players.set(id, { id, name: clean, score: 0, socketId: socket.id, connected: true, avatar: newAvatar(room, null, clean, true) });
+    // הצטרפות באמצע משחק: נכנסים בסיבוב הבא (בינתיים רואים מסך המתנה)
+    room.players.set(id, { id, name: clean, score: 0, socketId: socket.id, connected: true, avatar: newAvatar(room, null, clean, true), late: room.phase === 'playing' });
     if (!room.vipId) room.vipId = id;
     socket.data = { role: 'player', code: room.code, playerId: id };
     reply(ack, { ok: true, playerId: id, code: room.code });
@@ -526,11 +536,25 @@ io.on('connection', socket => {
     if (room.phase === 'playing' && room.g) GAMES[room.gameId].playerLeft(room, api(room));
   });
 
-  // שחקן מגריל לעצמו אוואטאר חדש (בלובי)
+  // עיצוב אישי, שלושה כפתורים נפרדים: פרצוף (גוף, עיניים, פה), אביזר, צבע
   socket.on('player:avatar', (_, ack) => {
     const { room, player } = ctx();
     if (!room || !player) return reply(ack, { ok: false });
-    player.avatar = { ...newAvatar(room, player.avatar?.c, player.name), gotSpecial: player.avatar?.gotSpecial };
+    const a = player.avatar || newAvatar(room, null, player.name);
+    const r = n => Math.floor(Math.random() * n);
+    let face;
+    do { face = { b: r(AVATAR.bodies), e: r(AVATAR.eyes), m: r(AVATAR.mouths) }; }
+    while (face.b === a.b && face.e === a.e && face.m === a.m);
+    player.avatar = { ...a, ...face };
+    reply(ack, { ok: true });
+    broadcast(room);
+  });
+  socket.on('player:top', (_, ack) => {
+    const { room, player } = ctx();
+    if (!room || !player) return reply(ack, { ok: false });
+    const allowed = [...REG_TOPS, ...unlockedTops(room, player.name).map(x => x.t)];
+    const i = allowed.indexOf(player.avatar?.t);
+    player.avatar = { ...player.avatar, t: allowed[(i + 1) % allowed.length] };
     reply(ack, { ok: true });
     broadcast(room);
   });

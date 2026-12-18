@@ -18,6 +18,8 @@ function points(dist) {
 
 function nextRound(room, api) {
   const g = room.g;
+  const joined = api.release();
+  for (const id of joined) if (!g.order.includes(id)) g.order.push(id);
   g.round++;
   if (g.round > g.total) {
     api.clearTimer();

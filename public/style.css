@@ -82,6 +82,9 @@ input:focus { border-color: var(--sun); }
   color: var(--sun);
 }
 .timer.low { color: var(--rose); animation: pulse .5s infinite alternate; }
+/* 5 השניות האחרונות: אדום, גדול ופועם */
+.timer.urgent { width: fit-content; margin-inline: auto; color: #ff2d55; text-shadow: 0 0 18px rgba(255, 45, 85, .75); animation: urgent .45s infinite alternate; }
+@keyframes urgent { from { transform: scale(1.3); } to { transform: scale(1.6); } }
 
 @keyframes pulse { to { transform: scale(1.15); } }
 @keyframes pop {
@@ -100,6 +103,8 @@ input:focus { border-color: var(--sun); }
 .ow-card small { font-size: 2vh; color: #6b5a99; }
 .ow-card.gone { background: rgba(255, 255, 255, .14); color: #d9cff5; box-shadow: none; }
 .ow-card.gone b { text-decoration: line-through; }
+.ow-card.shared { background: linear-gradient(160deg, #fff6d6, #ffe08a); box-shadow: 0 .8vh 0 rgba(0, 0, 0, .25), 0 0 0 .5vh var(--sun); }
+.ow-card.shared small { color: #8a5a00; font-weight: 800; }
 .ow-cards.small .ow-card b { font-size: 3.4vh; }
 .ow-word { font-size: 11vh; font-weight: 800; color: var(--sun); line-height: 1.1; }
 .ow-secret { font-size: 2.6rem; font-weight: 800; color: var(--sun); background: var(--card); border-radius: 20px; padding: 14px; }
