@@ -161,6 +161,8 @@ module.exports = {
     const v = {
       phase: g.phase, round: g.turn, totalRounds: g.total, multiplier: mult(g), wins: g.wins,
       guesser: g.guesser, guesserName: room.players.get(g.guesser)?.name, done: [],
+      // כמה מילים יש במילה הסודית (כדי שלא יתבלבלו כשזה צירוף, כמו "ים המלח")
+      wordCount: word ? String(word).trim().split(/\s+/).length : 1,
     };
     if (g.phase === 'clue') v.done = [...g.clues.keys()];
     // המנחש לא רואה את המילה. על המסך הראשי היא מופיעה רק בסוף התור

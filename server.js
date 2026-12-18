@@ -232,7 +232,8 @@ function view(room, player) {
   if (room.phase === 'playing' && room.g) v.g = GAMES[room.gameId].view(room, player || null);
   if (player) {
     v.me = { id: player.id, name: player.name, score: player.score, isVip: room.vipId === player.id, avatar: player.avatar, late: !!player.late,
-      unlocks: unlockedTops(room, player.name).map(x => x.name), wins: winsOf(room, player.name) };
+      unlocks: unlockedTops(room, player.name).map(x => x.name), wins: winsOf(room, player.name),
+      tops: [...REG_TOPS, ...unlockedTops(room, player.name).map(x => x.t)] };
     if (room.compose) v.me.composed = room.compose.done.has(player.id);
   }
   return v;
@@ -546,6 +547,23 @@ io.on('connection', socket => {
     do { face = { b: r(AVATAR.bodies), e: r(AVATAR.eyes), m: r(AVATAR.mouths) }; }
     while (face.b === a.b && face.e === a.e && face.m === a.m);
     player.avatar = { ...a, ...face };
+    reply(ack, { ok: true });
+    broadcast(room);
+  });
+  // עורך אוואטאר: בוחרים בדיוק את החלק הרצוי (צבע, גוף, עיניים, פה, אביזר)
+  socket.on('player:avatarSet', ({ part, value } = {}, ack) => {
+    const { room, player } = ctx();
+    if (!room || !player) return reply(ack, { ok: false });
+    const v = Math.floor(+value);
+    const max = { c: AVATAR.colors, b: AVATAR.bodies, e: AVATAR.eyes, m: AVATAR.mouths }[part];
+    if (part === 't') {
+      const allowed = [...REG_TOPS, ...unlockedTops(room, player.name).map(x => x.t)];
+      if (!allowed.includes(v)) return reply(ack, { ok: false, error: 'האביזר הזה עוד נעול 🔒' });
+    } else if (!max || !(v >= 0 && v < max)) return reply(ack, { ok: false });
+    if (part === 'c' && [...room.players.values()].some(p => p !== player && !p.kicked && p.avatar?.c === v)) {
+      return reply(ack, { ok: false, error: 'מישהו אחר כבר בחר את הצבע הזה' });
+    }
+    player.avatar = { ...player.avatar, [part]: v };
     reply(ack, { ok: true });
     broadcast(room);
   });
