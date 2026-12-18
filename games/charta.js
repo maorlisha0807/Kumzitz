@@ -21,6 +21,7 @@ function isTruth(q, text) {
 
 function nextRound(room, api) {
   const g = room.g;
+  api.release();
   g.round++;
   if (g.round > g.total || !g.deck.length) {
     api.clearTimer();

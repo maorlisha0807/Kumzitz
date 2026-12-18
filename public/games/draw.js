@@ -1,6 +1,8 @@
 // תצייר את זה – תצוגות למסך הראשי ולטלפון
 (() => {
-  const COLORS = ['#1b1035', '#ff5c8a', '#ff7a3d', '#ffc94a', '#3ee0a8', '#3a7bff', '#8a4b2a', '#ffffff'];
+  const COLORS = ['#1b1035', '#7a7a8c', '#ffffff', '#ff3b30', '#ff5c8a', '#ffd6e8', '#ff7a3d', '#ffc94a',
+    '#3ee0a8', '#2e9e4f', '#0b5d3b', '#3a7bff', '#7ae0ff', '#8a4bff', '#8a4b2a', '#f5c6a5'];
+  const SIZES = [0.008, 0.016, 0.034];
 
   const hintHtml = (hint, esc) => `<div class="hint-word">${[...hint].map(ch =>
     ch === ' ' ? '<span class="sp"></span>' : `<span class="ch">${ch === '_' ? '' : esc(ch)}</span>`).join('')}</div>`;
@@ -49,9 +51,16 @@
             <div class="muted">תצייר/י (בלי אותיות ומילים!):</div>
             <div class="big" style="color:var(--sun)">${c.esc(g.word)}</div>
             <canvas data-board data-draw class="pad"></canvas>
+            <div class="tools">
+              <button type="button" class="tool active" data-tool="pen" aria-label="מכחול">🖌️</button>
+              <button type="button" class="tool" data-tool="fill" aria-label="מילוי">🪣</button>
+              <button type="button" class="tool" data-tool="erase" aria-label="מחק">🧽</button>
+              <span class="tsep"></span>
+              ${SIZES.map((w, i) => `<button type="button" class="tool size ${i === 1 ? 'active' : ''}" data-size="${i}" aria-label="עובי"><i style="width:${8 + i * 9}px;height:${8 + i * 9}px"></i></button>`).join('')}
+            </div>
             <div class="colors">${COLORS.map((col, i) =>
-              `<button type="button" class="color ${i === 0 ? 'active' : ''}" data-color="${col}" style="background:${col}" aria-label="צבע">${col === '#ffffff' ? '🧽' : ''}</button>`).join('')}</div>
-            <button type="button" class="secondary" data-clear>🗑️ למחוק הכל</button>
+              `<button type="button" class="color ${i === 0 ? 'active' : ''}" data-color="${col}" style="background:${col}" aria-label="צבע"></button>`).join('')}</div>
+            <div class="row2"><button type="button" class="secondary" data-undo>↩️ ביטול</button><button type="button" class="secondary" data-clear>🗑️ למחוק הכל</button></div>
             ${c.timer}
           </div>`,
           mount: (app) => mountDrawer(app, c),
@@ -103,15 +112,26 @@
     Board.redraw();
     const cv = app.querySelector('canvas[data-draw]');
     if (!cv) return;
-    let color = COLORS[0], width = 0.012, cur = null, pending = [], n = 0;
+    let color = COLORS[0], size = 1, tool = 'pen', cur = null, pending = [], n = 0;
+    const width = () => tool === 'erase' ? SIZES[size] * 2.2 : SIZES[size];
 
     app.querySelectorAll('[data-color]').forEach(b => b.onclick = () => {
       color = b.dataset.color;
-      width = color === '#ffffff' ? 0.05 : 0.012;
+      if (tool === 'erase') { tool = 'pen'; app.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('active', x.dataset.tool === 'pen')); }
       app.querySelectorAll('[data-color]').forEach(x => x.classList.toggle('active', x === b));
+    });
+    app.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => {
+      tool = b.dataset.tool;
+      app.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('active', x === b));
+    });
+    app.querySelectorAll('[data-size]').forEach(b => b.onclick = () => {
+      size = +b.dataset.size;
+      app.querySelectorAll('[data-size]').forEach(x => x.classList.toggle('active', x === b));
     });
     const clear = app.querySelector('[data-clear]');
     if (clear) clear.onclick = () => { Board.clear(); c.act('clear', {}); };
+    const undo = app.querySelector('[data-undo]');
+    if (undo) undo.onclick = () => { flush(); Board.undo(); c.act('undo', {}); };
 
     const pos = e => {
       const r = cv.getBoundingClientRect();
@@ -126,8 +146,14 @@
     }
     cv.onpointerdown = e => {
       e.preventDefault();
+      if (tool === 'fill') {
+        const seg = { id: Date.now().toString(36) + (n++), c: color, f: 1, pts: [pos(e)] };
+        Board.applySeg(seg);
+        c.act('draw', { seg });
+        return;
+      }
       cv.setPointerCapture(e.pointerId);
-      cur = { id: Date.now().toString(36) + (n++), c: color, w: width };
+      cur = { id: Date.now().toString(36) + (n++), c: tool === 'erase' ? '#ffffff' : color, w: width() };
       pending = [pos(e)];
       flush();
     };

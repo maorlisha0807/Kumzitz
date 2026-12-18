@@ -27,9 +27,15 @@
     .gcard small { font-weight: 400; opacity: .8; }
     .pad { width: 100%; aspect-ratio: 1; background: #fff; border-radius: var(--radius); touch-action: none; display: block; }
     .pad.view { width: 78%; margin: 0 auto; }
-    .colors { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; }
-    .color { width: 34px; height: 34px; padding: 0; border-radius: 50%; box-shadow: none; border: 3px solid transparent; font-size: 16px; }
+    .colors { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; justify-items: center; width: 100%; }
+    .tools { display: flex; gap: 6px; justify-content: center; align-items: center; }
+    .tool { width: 44px; height: 44px; padding: 0; border-radius: 12px; background: rgba(255,255,255,.12); box-shadow: none; font-size: 22px; border: 3px solid transparent; display: grid; place-items: center; }
+    .tool.active { border-color: var(--sun); background: rgba(255,201,74,.18); }
+    .tool.size i { display: block; border-radius: 50%; background: #fff; }
+    .tsep { width: 2px; height: 30px; background: rgba(255,255,255,.2); margin: 0 4px; }
+    .color { width: 32px; height: 32px; padding: 0; border-radius: 50%; box-shadow: none; border: 3px solid transparent; font-size: 16px; }
     .color.active { border-color: var(--sun); transform: scale(1.15); }
+    .color[data-color="#ffffff"] { box-shadow: inset 0 0 0 1px #bbb; }
     .hint-word { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
     .hint-word .ch { width: 26px; height: 32px; border-bottom: 3px solid var(--sun); font-size: 1.3rem; font-weight: 800; display: grid; place-items: center; }
     .hint-word .sp { width: 14px; }
@@ -103,7 +109,8 @@
     .home-btn { padding: 6px 12px; font-size: 1.2rem; background: var(--card); box-shadow: none; }
     .top { gap: 8px; }
     /* טיימר מעל השאלה */
-    .center > .timer { order: -1; }
+    .center > .timer { order: -1; align-self: center; width: fit-content; }
+    html, body { overflow-x: hidden; }
     .nf-tile.popin .nf-em { animation: emPop .6s cubic-bezier(.2, 1.6, .4, 1); }
     @keyframes emPop { 0% { transform: rotate(-8deg) scale(.4); } 60% { transform: rotate(6deg) scale(1.2); } 100% { transform: rotate(-8deg) scale(1); } }
     .bounce { animation: bounceIn .9s cubic-bezier(.2, 1.4, .4, 1) both; }
@@ -119,6 +126,11 @@
     @keyframes bob { 50% { transform: translateY(-6px) rotate(3deg); } }
     .row2 { display: flex; gap: 10px; justify-content: center; }
     .row2 button { padding: 10px 16px; font-size: 1rem; }
+    .spy-hint { margin: 6px auto; background: rgba(255,201,74,.18); color: var(--sun); font-weight: 800; border-radius: 12px; padding: 6px 14px; display: inline-block; }
+    .spy-mini { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; font-size: .9rem; }
+    .spy-mini span { background: rgba(255,255,255,.1); border-radius: 999px; padding: 4px 10px; }
+    .row3 { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .row3 button { padding: 10px 12px; font-size: .95rem; }
     .others { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: center; }
     .others .av { width: 38px; height: 38px; }
     .others .off { opacity: .35; }
@@ -304,7 +316,7 @@
         <div class="big">👥 השחקנים בחדר</div>
         <div class="plist">${s.players.map(p => `<div class="prow">${avatarSvg(p.avatar)}
           <div class="nm">${esc(p.name)}${p.id === s.vipId ? ' 👑' : ''}<small>${p.id === s.me.id ? 'זה/זאת את/ה' : p.connected ? 'מחובר/ת' : '📡 מנותק/ת, יכול/ה לחזור'}</small></div>
-          ${p.id === s.me.id ? '<button class="secondary" data-reroll>🎲 אוואטאר</button>'
+          ${p.id === s.me.id ? '<div class="pbtns"><button class="secondary" data-reroll>🎲</button><button class="secondary" data-retop>🎩</button><button class="secondary" data-recolor>🎨</button></div>'
             : s.me.isVip ? `<div class="pbtns">
                 ${p.connected ? `<button class="${kickArm === 'vip:' + p.id ? 'gold' : 'secondary'}" data-arm="vip:${p.id}">${kickArm === 'vip:' + p.id ? 'בטוח? להעביר' : '👑 VIP'}</button>` : ''}
                 <button class="${kickArm === 'kick:' + p.id ? 'warn' : 'secondary'}" data-arm="kick:${p.id}">${kickArm === 'kick:' + p.id ? 'בטוח? להוציא' : '🚪 הוצאה'}</button></div>` : ''}
@@ -321,6 +333,8 @@
         else { send('vip:transfer', { playerId: id }); playersSheet.hidden = true; pick = null; }
       });
       card.querySelectorAll('[data-reroll]').forEach(b => b.onclick = () => { send('player:avatar'); SFX.fx.pop(); });
+      card.querySelectorAll('[data-retop]').forEach(b => b.onclick = () => { send('player:top'); SFX.fx.pop(); });
+      card.querySelectorAll('[data-recolor]').forEach(b => b.onclick = () => { send('player:color'); SFX.fx.tap(); });
       card.querySelector('[data-close]').onclick = () => { playersSheet.hidden = true; kickArm = null; };
     }
 
@@ -333,6 +347,7 @@
     });
     socket.on('draw:seg', seg => Board.applySeg(seg));
     socket.on('draw:clear', () => Board.clear());
+    socket.on('draw:undo', () => Board.undo());
     // דפדפנים מאפשרים סאונד רק אחרי נגיעה במסך
     document.addEventListener('pointerdown', () => { if (!SFX.enabled) SFX.enable(); });
 
@@ -397,7 +412,7 @@
           return { key: ['lobby', false, count, s.focus, av, !!s.night, s.me.unlocks?.length, JSON.stringify(s.players.map(p => [p.avatar, p.connected]))].join('|'),
             html: `<div class="center" style="gap:12px"><div class="big">את/ה בפנים! 🔥</div>
               <div class="myav">${avatarSvg(s.me.avatar, 150).replace('class="av"', `class="av ${av !== lastAv ? 'pop' : ''}"`)}
-                <div class="row2"><button class="secondary" data-reroll>🎲 אוואטאר אחר</button><button class="secondary" data-recolor>🎨 צבע</button></div></div>
+                <div class="row3"><button class="secondary" data-reroll>🎲 פרצוף</button><button class="secondary" data-retop>🎩 אביזר</button><button class="secondary" data-recolor>🎨 צבע</button></div></div>
               <div class="others">${s.players.filter(p => p.id !== s.me.id).map(p => `<span class="${p.connected ? '' : 'off'}">${avatarSvg(p.avatar, 38)}</span>`).join('')}</div>
               ${s.me.unlocks?.length ? `<div class="unlock">🔓 פתחת אוואטאר מיוחד: ${esc(s.me.unlocks[s.me.unlocks.length - 1])} (${s.me.wins === 1 ? 'ניצחון אחד' : s.me.wins + ' ניצחונות'})</div>` : ''}
               <div class="muted">${vipName} 👑 בוחר/ת משחק…</div>
@@ -406,6 +421,7 @@
             mount: () => {
               lastAv = av;
               app.querySelectorAll('[data-reroll]').forEach(b => b.onclick = () => { send('player:avatar'); SFX.fx.pop(); });
+              app.querySelectorAll('[data-retop]').forEach(b => b.onclick = () => { send('player:top'); SFX.fx.pop(); });
               app.querySelectorAll('[data-recolor]').forEach(b => b.onclick = () => { send('player:color'); SFX.fx.tap(); });
             } };
         }
@@ -459,6 +475,15 @@
           html: `<div class="center" ${place === 1 ? 'data-sfx="fanfare"' : ''}><div class="emoji">${['🏆', '🥈', '🥉'][place - 1] || '🎭'}</div>
             <div class="big">סיימת במקום ${place}</div>${vip}${err}
             ${s.night ? '<button class="secondary" data-recap>📸 סיכום הערב לשיתוף</button>' : ''}</div>` };
+      }
+      // הצטרפת באמצע: מחכים לסיבוב הבא
+      if (s.me.late) {
+        const game = s.games.find(x => x.id === s.gameId);
+        return { key: 'late#' + s.gameId,
+          html: `<div class="center"><div class="myav">${avatarSvg(s.me.avatar, 130)}</div>
+            <div class="big">נכנסת! 🎉</div>
+            <div class="muted">${esc(game ? game.emoji + ' ' + game.name : 'המשחק')} כבר באמצע.<br>את/ה נכנס/ת לפעולה מהסיבוב הבא</div>
+            <div class="emoji" style="font-size:2.4rem">⏳</div></div>` };
       }
       return GAMES_UI[s.gameId].player(s.g, { esc, q, err, errorMsg, act, timer: '<div class="timer" data-timer></div>' }, s);
     }
@@ -628,7 +653,8 @@
       if (!el || !state || state.remainingMs == null) return;
       const left = Math.max(0, Math.ceil((state.remainingMs - (Date.now() - receivedAt)) / 1000));
       el.textContent = `⏱ ${left}`;
-      el.classList.toggle('low', left <= 10);
+      el.classList.toggle('low', left <= 10 && left > 5);
+      el.classList.toggle('urgent', left <= 5);
     }
     setInterval(tick, 250);
   </script>

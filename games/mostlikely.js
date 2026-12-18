@@ -12,6 +12,7 @@ const mult = g => (g.round === g.total ? 2 : 1);
 
 function nextRound(room, api) {
   const g = room.g;
+  api.release();
   g.round++;
   if (g.round > g.total) {
     api.clearTimer();

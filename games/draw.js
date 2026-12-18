@@ -29,6 +29,7 @@ function clearHints(g) {
 
 function nextTurn(room, api) {
   const g = room.g;
+  api.release();
   clearHints(g);
   g.turn++;
   // מדלגים על מי שהתנתק
@@ -111,15 +112,32 @@ module.exports = {
         .map(([x, y]) => [Math.min(1, Math.max(0, +x || 0)), Math.min(1, Math.max(0, +y || 0))]) : [];
       if (!pts.length) return { ok: true };
       const id = String(seg.id || '').slice(0, 20);
+      const color = /^#[0-9a-f]{6}$/i.test(seg.c) ? seg.c : '#1b1035';
+      // 🪣 מילוי: נקודה אחת, וכל מסך ממלא את האזור בעצמו
+      if (seg.f) {
+        if (g.strokes.length >= MAX_STROKES) return { ok: false };
+        const stroke = { id, c: color, f: 1, p: [pts[0]] };
+        g.strokes.push(stroke);
+        api.emit('draw:seg', { id, c: color, f: 1, pts: [pts[0]] }, player.id);
+        return { ok: true };
+      }
       let stroke = g.strokes.find(s => s.id === id);
       if (!stroke) {
         if (g.strokes.length >= MAX_STROKES) return { ok: false };
-        stroke = { id, c: /^#[0-9a-f]{6}$/i.test(seg.c) ? seg.c : '#1b1035', w: Math.min(0.06, Math.max(0.004, +seg.w || 0.012)), p: [] };
+        stroke = { id, c: color, w: Math.min(0.09, Math.max(0.004, +seg.w || 0.012)), p: [] };
         g.strokes.push(stroke);
       }
+      if (stroke.f) return { ok: false };
       if (stroke.p.length + pts.length > MAX_POINTS) return { ok: false };
       stroke.p.push(...pts);
       api.emit('draw:seg', { id, c: stroke.c, w: stroke.w, pts }, player.id);
+      return { ok: true };
+    }
+
+    if (type === 'undo') {
+      if (player.id !== g.drawer) return { ok: false };
+      g.strokes.pop();
+      api.emit('draw:undo', {}, player.id);
       return { ok: true };
     }
 

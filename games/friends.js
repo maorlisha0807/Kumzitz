@@ -37,6 +37,7 @@ function toQueue(room, api) {
 
 function nextRound(room, api) {
   const g = room.g;
+  api.release();
   g.round++;
   if (g.round > g.total) {
     api.clearTimer();

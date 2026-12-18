@@ -7,18 +7,17 @@ GAMES_UI.oneword = {
     if (g.phase === 'clue') {
       return `${head}<div class="ow-guesser pop">${face}<div class="question">${c.esc(g.guesserName)} מנחש/ת!</div></div>
         <div class="question" style="font-size:3.4vh">🙈 ${c.esc(g.guesserName)}, לא להציץ בטלפונים של אחרים</div>
-        <div class="muted hint">כולם כותבים רמז של מילה אחת. רמזים זהים נמחקים, אז תהיו מקוריים</div>
+        <div class="muted hint">כולם כותבים רמז של מילה אחת. כתבתם אותו רמז? הוא יופיע פעם אחת, משותף לכולכם</div>
         ${c.timer()}${c.chips(g.done)}`;
     }
     if (g.phase === 'check' || g.phase === 'guess') {
-      const cards = g.clues.map((x, i) => `<div class="ow-card pop" style="animation-delay:${i * 0.15}s"><b>${c.esc(x.text)}</b><small>${c.esc(x.name)}</small></div>`).join('');
-      const gone = g.cancelled ? `<div class="ow-card gone pop" style="animation-delay:${g.clues.length * 0.15}s"><b>🚫 ${g.cancelled}</b><small>רמזים זהים נמחקו</small></div>` : '';
-      return `${head}<div class="question">${g.phase === 'check' ? 'בודקים כפילויות… 🔍' : `${c.esc(g.guesserName)}, מה המילה? 🤔`}</div>
-        <div class="ow-cards">${cards}${gone}${!cards && !gone ? '<div class="muted">אף אחד לא נתן רמז 😬</div>' : ''}</div>
+      const cards = g.clues.map((x, i) => `<div class="ow-card pop ${x.names.length > 1 ? 'shared' : ''}" style="animation-delay:${i * 0.15}s"><b>${c.esc(x.text)}</b><small>${x.names.length > 1 ? '🤝 ' : ''}${x.names.map(c.esc).join(' + ')}</small></div>`).join('');
+      return `${head}<div class="question">${g.phase === 'check' ? 'מאחדים רמזים זהים… 🤝' : `${c.esc(g.guesserName)}, מה המילה? 🤔`}</div>
+        <div class="ow-cards">${cards || '<div class="muted">אף אחד לא נתן רמז 😬</div>'}</div>
         ${g.phase === 'guess' ? c.timer() : ''}`;
     }
     if (g.phase === 'reveal') {
-      const all = g.all.map(x => `<div class="ow-card ${x.cancelled ? 'gone' : ''}"><b>${c.esc(x.text)}</b><small>${c.esc(x.name)}${x.cancelled ? ' · נמחק' : ''}</small></div>`).join('');
+      const all = g.all.map(x => `<div class="ow-card ${x.names.length > 1 ? 'shared' : ''}"><b>${c.esc(x.text)}</b><small>${x.names.length > 1 ? '🤝 ' : ''}${x.names.map(c.esc).join(' + ')}</small></div>`).join('');
       const verdict = g.correct
         ? `<div class="winner pop" style="font-size:7vh">🎉 ${c.esc(g.guesserName)} ניחש/ה!</div>`
         : `<div class="question pop">${g.guess ? `${c.esc(g.guesserName)} ניחש/ה "${c.esc(g.guess)}" ❌` : `${c.esc(g.guesserName)} ויתר/ה 🤷`}</div>`;
@@ -38,32 +37,31 @@ GAMES_UI.oneword = {
       }
       if (g.myClue) {
         return { key, html: `<div class="center"><div class="emoji">☝️</div><div class="big">הרמז שלך: ${c.esc(g.myClue)}</div>
-          <div class="muted">מקווים שאף אחד לא כתב אותו דבר…</div>${c.timer}</div>` };
+          <div class="muted">מחכים לשאר הרמזים…</div>${c.timer}</div>` };
       }
       return { key, html: `<div class="center">${tag}
         <div class="muted">המילה הסודית (אל תראו ל${c.esc(g.guesserName)}!)</div>
         <div class="ow-secret">${c.esc(g.word)}</div>
         <form data-act="clue"><input data-keep="clue" maxlength="18" placeholder="רמז של מילה אחת" autocomplete="off">
           <button type="submit">שליחה</button></form>
-        <div class="muted" style="font-size:.9rem">רמז שמישהו אחר כתב בדיוק כמוהו יימחק</div>
+        <div class="muted" style="font-size:.9rem">אם מישהו כתב בדיוק כמוך, הרמז יהיה משותף לשניכם 🤝</div>
         ${c.err}${c.timer}</div>` };
     }
     if (g.phase === 'check') {
-      return { key, html: `<div class="center"><div class="emoji">🔍</div><div class="big">בודקים כפילויות…</div>
-        ${g.myCancelled ? '<div class="error">אוי! מישהו כתב בדיוק כמוך, הרמז שלך נמחק 🚫</div>' : ''}</div>` };
+      return { key, html: `<div class="center"><div class="emoji">🤝</div><div class="big">מאחדים רמזים זהים…</div>
+        ${g.myShared ? `<div class="muted">כתבת בדיוק כמו ${g.myShared.map(c.esc).join(' ו')}! הרמז משותף לכם</div>` : ''}</div>` };
     }
     if (g.phase === 'guess') {
       if (g.isGuesser) {
         return { key, html: `<div class="center">
           <div class="big">מה המילה? 🤔</div>
-          <div class="ow-clues">${g.clues.map(x => `<b>${c.esc(x.text)}</b>`).join('') || '<div class="muted">אין רמזים 😬</div>'}</div>
-          ${g.cancelled ? `<div class="muted">🚫 ${g.cancelled} רמזים נמחקו</div>` : ''}
+          <div class="ow-clues">${g.clues.map(x => `<b>${c.esc(x.text)}${x.names.length > 1 ? ` <small>×${x.names.length}</small>` : ''}</b>`).join('') || '<div class="muted">אין רמזים 😬</div>'}</div>
           <form data-act="guess"><input data-keep="guess" maxlength="40" placeholder="הניחוש שלך" autocomplete="off"><button type="submit">ניחוש!</button></form>
           <button class="secondary" data-act="guess" data-payload='{"skip":true}'>לא יודע/ת, מוותר/ת</button>
           ${c.err}${c.timer}</div>` };
       }
       return { key, html: `<div class="center"><div class="emoji">🤞</div><div class="big">${c.esc(g.guesserName)} מנחש/ת…</div>
-        <div class="muted">המילה: <b>${c.esc(g.word)}</b></div>${g.myCancelled ? '<div class="muted">הרמז שלך נמחק 🚫</div>' : ''}${c.timer}</div>` };
+        <div class="muted">המילה: <b>${c.esc(g.word)}</b></div>${g.myShared ? '<div class="muted">🤝 הרמז שלך משותף</div>' : ''}${c.timer}</div>` };
     }
     if (g.phase === 'reveal') {
       return { key, html: `<div class="center"><div class="emoji">${g.correct ? '🎉' : '😅'}</div>
