@@ -160,11 +160,11 @@
     .stage > .big-timer { order: -1; min-width: 12vh; height: 12vh; border-radius: 50%; display: grid; place-items: center;
       background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 .6vh var(--sun); font-size: 6vh; margin-bottom: -1vh; }
     /* ברקוד קטן בפינה בזמן המשחק, כדי שאפשר להצטרף תוך כדי */
-    .join-mini { position: fixed; right: 1.5vh; bottom: 1.5vh; display: flex; align-items: center; gap: 1.2vh; padding: 1vh 1.6vh 1vh 1vh;
+    .join-mini { position: fixed; left: 1.5vh; top: 1.5vh; display: flex; align-items: center; gap: 1.2vh; padding: 1vh 1.6vh 1vh 1vh;
       background: rgba(20, 10, 45, .78); border-radius: 2vh; box-shadow: 0 .6vh 2vh rgba(0,0,0,.4); z-index: 5; }
     .join-mini img { width: 9vh; height: 9vh; border-radius: 1vh; background: #fff; }
     .join-mini small { display: block; font-size: 1.8vh; color: #c9b9f0; }
-    .join-mini b { display: block; font-size: 3.4vh; color: var(--sun); letter-spacing: .3vh; direction: ltr; text-align: right; }
+    .join-mini b { display: block; font-size: 3.4vh; color: var(--sun); letter-spacing: .3vh; direction: ltr; text-align: left; }
     .stage > .big-timer.low { box-shadow: inset 0 0 0 .6vh var(--rose); }
     .stage > .big-timer.urgent { background: rgba(255, 45, 85, .28); box-shadow: inset 0 0 0 .9vh #ff2d55, 0 0 5vh rgba(255, 45, 85, .65); font-size: 7.5vh; }
 
@@ -503,7 +503,8 @@
         : `<div class="logo">קומ<span>זיץ</span></div>`;
       const joinUrl = `${joinBase()}/play?code=${s.code}`;
       const full = s.players.length >= 15;
-      const header = `<header>${title}<div class="muted">קוד חדר: <b style="color:var(--sun);direction:ltr;display:inline-block">${s.code}</b></div></header>
+      // ברקוד בפינה השמאלית העליונה במקום קוד החדר, כדי שאפשר להצטרף גם באמצע
+      const header = `<header>${title}${full ? `<div class="muted">קוד חדר: <b style="color:var(--sun);direction:ltr;display:inline-block">${s.code}</b></div>` : ''}</header>
         ${full ? '' : `<div class="join-mini"><img src="/qr.svg?d=${encodeURIComponent(joinUrl)}" alt=""><div><small>הצטרפו גם באמצע!</small><b>${s.code}</b></div></div>`}`;
 
       // בלובי: אם רק הפוקוס זז – מזיזים את הקרוסלה בלי לבנות את הדף מחדש (בשביל אנימציית ההחלקה)
