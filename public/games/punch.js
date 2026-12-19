@@ -24,7 +24,7 @@ GAMES_UI.punch = {
       const r = g.result;
       const side = (text, name, votes, points, isPunch, win) => box(text, `
         <div class="by">✍️ ${c.esc(name)}</div>
-        <div class="votes">${votes.length ? `🗳️ ${votes.map(c.esc).join(', ')}` : 'אף קול'}</div>
+        <div class="votes">${r.forfeit && isPunch ? '🏳️ השני לא ענה, ניקוד מלא!' : votes.length ? `🗳️ ${votes.map(c.esc).join(', ')}` : r.forfeit ? '😴 לא ענה/תה' : 'אף קול'}</div>
         ${points ? `<div class="pts">${c.pts(points)}</div>` : ''}
         ${isPunch ? `<div class="punch-badge">💥 פאנץ'!</div>` : ''}`, win ? 'win' : '');
       const winA = r.votesA.length > r.votesB.length || r.punch === 'a';

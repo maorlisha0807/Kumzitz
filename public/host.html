@@ -177,9 +177,13 @@
     .board.wide { width: min(1300px, 92vw); grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(8, auto); gap: .9vh 2vw; }
     .board.wide .row { padding: .8vh 2.4vh; font-size: 2.5vh; }
     .row { display: flex; justify-content: space-between; background: var(--card); padding: 1.6vh 3vh; border-radius: var(--radius); font-size: 3.2vh; font-weight: 800; }
-    .row:first-child { background: var(--sun); color: #1b1035; }
+    .row.first { background: var(--sun); color: #1b1035; }
     .winner { font-size: 9vh; margin: 0; display: flex; align-items: center; gap: 2vw; }
     .winner .av { width: 14vh; height: 14vh; }
+    .winner .wn { display: inline-flex; align-items: center; gap: 1vw; }
+    .winner.tie { font-size: 6.5vh; flex-wrap: wrap; justify-content: center; }
+    .winner.tie .av { width: 10vh; height: 10vh; }
+    .winner .amp { color: var(--sun); }
 
     /* אוואטארים */
     .chip { display: inline-flex; align-items: center; gap: .6vw; }
@@ -252,11 +256,15 @@
     let group = loadGroup();
     const gkey = n => String(n || '').trim().toLowerCase();
     const sendGroup = () => socket.emit('host:group', { wins: group.wins });
+    // כל מי שבמקום הראשון (בתיקו – כמה מנצחים)
+    const winnersOf = s => {
+      const max = Math.max(0, ...s.players.map(p => p.score));
+      return max > 0 ? s.players.filter(p => p.score === max) : [];
+    };
     function recordWin(s) {
-      const ranked = [...s.players].sort((a, b) => b.score - a.score);
-      const top = ranked[0];
       for (const p of s.players) if (p.connected) group.played[gkey(p.name)] = (group.played[gkey(p.name)] || 0) + 1;
-      if (top && top.score > 0) {
+      // בתיקו כל מי שבמקום הראשון מקבל ניצחון
+      for (const top of winnersOf(s)) {
         const k = gkey(top.name);
         group.wins[k] = (group.wins[k] || 0) + 1;
         group.byGame[k] = group.byGame[k] || {};
@@ -343,8 +351,10 @@
     function scoreboard() {
       const rows = [...state.players].sort((a, b) => b.score - a.score);
       // הרבה שחקנים: שתי עמודות קומפקטיות, כדי שהכל ייכנס במסך
+      // בתיקו – אותו מקום לכולם (1, 1, 3…)
+      const place = p => rows.filter(x => x.score > p.score).length + 1;
       return `<div class="board ${rows.length > 8 ? 'wide' : ''}">${rows.map((p, i) =>
-        `<div class="row pop" style="animation-delay:${i * 0.12}s"><span class="who">${i + 1}. ${avatarSvg(p.avatar)} ${esc(p.name)}</span><span>${p.score.toLocaleString('he-IL')}</span></div>`
+        `<div class="row pop ${place(p) === 1 && p.score > 0 ? 'first' : ''}" style="animation-delay:${i * 0.12}s"><span class="who">${place(p)}. ${avatarSvg(p.avatar)} ${esc(p.name)}</span><span>${p.score.toLocaleString('he-IL')}</span></div>`
       ).join('')}</div>`;
     }
 
@@ -531,11 +541,14 @@
       else if (s.phase === 'lobby' || !s.g) body = lobby();
       else if (s.g.phase === 'scores') body = `<div class="question">הניקוד אחרי סיבוב ${s.g.round}</div>${scoreboard()}`;
       else if (s.g.phase === 'end') {
-        const top = [...s.players].sort((a, b) => b.score - a.score)[0];
-        body = `<h1 class="winner pop">🏆 ${top ? avatarSvg(top.avatar) : ''} ${esc(top?.name || '')}</h1>
-          <div class="question" style="font-size:4vh">ניצחון ב${esc(game.name)}!</div>
+        const tops = winnersOf(s);
+        const top = tops[0] || [...s.players].sort((a, b) => b.score - a.score)[0];
+        const tie = tops.length > 1;
+        body = (tops.length ? `<h1 class="winner pop ${tie ? 'tie' : ''}">🏆 ${tops.map(t => `<span class="wn">${avatarSvg(t.avatar)} ${esc(t.name)}</span>`).join('<span class="amp">+</span>')}</h1>
+          <div class="question" style="font-size:4vh">${tie ? `תיקו! ניצחון משותף ב${esc(game.name)} 🤝` : `ניצחון ב${esc(game.name)}!`}</div>`
+          : `<h1 class="winner pop">🤷 אין מנצח הפעם</h1><div class="question" style="font-size:4vh">אף אחד לא צבר נקודות ב${esc(game.name)}</div>`) + `
           ${scoreboard()}
-          ${top && top.score > 0 && group.wins[gkey(top.name)] ? `<div class="byline">זה הניצחון ה-${group.wins[gkey(top.name)]} של ${esc(top.name)} בטבלת החבר'ה</div>` : ''}
+          ${!tie && top && top.score > 0 && group.wins[gkey(top.name)] ? `<div class="byline">זה הניצחון ה-${group.wins[gkey(top.name)]} של ${esc(top.name)} בטבלת החבר'ה</div>` : ''}
           <div class="muted hint">📸 סיכום הערב לשיתוף מחכה בטלפונים · 👑 ה-VIP בוחר מה עכשיו</div>`;
       }
       else body = GAMES_UI[s.gameId].host(s.g, ctx, s);

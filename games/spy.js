@@ -14,6 +14,7 @@ const SCORES_MS = 7_000;
 const P_CATCH = 300;        // לכל מי שאינו מרגל, כשהמרגל טעה בניחוש
 const P_SPY_ESCAPE = 800;   // למרגל שלא נתפס / ניחש נכון
 const P_SPY_LAST = 400;     // למרגל שנתפס אבל ניחש את המקום
+const P_RIGHT_VOTE = 200;   // מי שהצביע נכון על המרגל, גם אם הרוב טעה
 const MAX_WORD = 20;
 
 const place = x => (x && (x.p || x)) || '';
@@ -102,6 +103,8 @@ function resolveVote(room, api) {
     api.timer(SPYGUESS_MS, () => reveal(room, api, 'caught'));
     return api.broadcast();
   }
+  // המרגל ברח, אבל מי שזיהה אותו נכון מקבל קצת נקודות
+  for (const [voter, target] of g.votes) if (target === g.spy) gain(api, g, voter, P_RIGHT_VOTE);
   gain(api, g, g.spy, P_SPY_ESCAPE);
   reveal(room, api, 'escaped');
 }

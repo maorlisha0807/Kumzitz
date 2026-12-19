@@ -79,14 +79,16 @@ function toResult(room, api) {
   const votesB = [...mu.votes].filter(([, s]) => s === 'b').map(([id]) => api.name(id)).filter(Boolean);
   let ptsA = votesA.length * POINTS_PER_VOTE * m;
   let ptsB = votesB.length * POINTS_PER_VOTE * m;
-  let punch = null;
-  if (mu.ansA != null && mu.ansB == null) { punch = 'a'; ptsA += PUNCH_BONUS * m; }
-  else if (mu.ansB != null && mu.ansA == null) { punch = 'b'; ptsB += PUNCH_BONUS * m; }
+  let punch = null, forfeit = false;
+  // רק צד אחד ענה: הוא מקבל ניקוד מלא, כאילו כולם הצביעו לו (וגם בונוס פאנץ')
+  const full = Math.max(1, voters(g, api).length) * POINTS_PER_VOTE * m + PUNCH_BONUS * m;
+  if (mu.ansA != null && mu.ansB == null) { punch = 'a'; ptsA = full; forfeit = true; }
+  else if (mu.ansB != null && mu.ansA == null) { punch = 'b'; ptsB = full; forfeit = true; }
   else if (votesA.length && !votesB.length) { punch = 'a'; ptsA += PUNCH_BONUS * m; }
   else if (votesB.length && !votesA.length) { punch = 'b'; ptsB += PUNCH_BONUS * m; }
   api.addScore(mu.a, ptsA);
   api.addScore(mu.b, ptsB);
-  g.result = { votesA, votesB, ptsA, ptsB, punch, nameA: api.name(mu.a), nameB: api.name(mu.b) };
+  g.result = { votesA, votesB, ptsA, ptsB, punch, forfeit, nameA: api.name(mu.a), nameB: api.name(mu.b) };
   const best = votesA.length >= votesB.length ? ['a', votesA.length] : ['b', votesB.length];
   if (best[1] > 0) {
     const ans = best[0] === 'a' ? mu.ansA : mu.ansB, who = best[0] === 'a' ? g.result.nameA : g.result.nameB;

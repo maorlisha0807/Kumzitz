@@ -410,8 +410,10 @@
     const act = (type, payload) => send('game:action', { type, payload });
 
     // ---------- תצוגה ----------
+    // מקום בדירוג: בתיקו שני השחקנים באותו מקום
     function rankOf(s) {
-      return [...s.players].sort((a, b) => b.score - a.score).findIndex(p => p.id === s.me.id) + 1;
+      const me = s.players.find(p => p.id === s.me.id);
+      return s.players.filter(p => p.score > (me ? me.score : s.me.score)).length + 1;
     }
 
     function shell(s) {
@@ -520,7 +522,7 @@
           : `<div class="muted">מחכים ש${vipName} 👑 יבחר/תבחר מה עכשיו</div>`;
         return { key: ['end', s.me.isVip, errorMsg].join('|'),
           html: `<div class="center" ${place === 1 ? 'data-sfx="fanfare"' : ''}><div class="emoji">${['🏆', '🥈', '🥉'][place - 1] || '🎭'}</div>
-            <div class="big">סיימת במקום ${place}</div>${vip}${err}
+            <div class="big">${place === 1 && s.me.score > 0 && s.players.filter(p => p.score === s.me.score).length > 1 ? 'ניצחון משותף! 🤝' : `סיימת במקום ${place}`}</div>${vip}${err}
             ${s.night ? '<button class="secondary" data-recap>📸 סיכום הערב לשיתוף</button>' : ''}</div>` };
       }
       // הצטרפת באמצע: מחכים לסיבוב הבא

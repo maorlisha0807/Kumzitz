@@ -81,7 +81,8 @@
       if (gm.winner) {
         ctx.textAlign = 'left';
         ctx.fillStyle = '#ffd84a'; ctx.font = `700 34px ${f}`;
-        ctx.fillText(`🏆 ${gm.winner.name}`, 170, y);
+        const names = gm.winners && gm.winners.length > 1 ? gm.winners.join(' + ') : gm.winner.name;
+        ctx.fillText(`🏆 ${names.length > 22 ? names.slice(0, 21) + '…' : names}`, 170, y);
         const a = await loadSvg(avatarSvg(gm.winner.avatar, 50));
         if (a) ctx.drawImage(a, 108, y - 42, 50, 54);
         ctx.textAlign = 'right';

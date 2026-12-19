@@ -267,12 +267,15 @@ function recordGame(room) {
   if (!g || g._recorded || !room.night) return;
   g._recorded = true;
   const ranked = visible(room).filter(p => p.score > 0).sort((a, b) => b.score - a.score);
+  // תיקו במקום הראשון: כולם מנצחים
+  const winners = ranked.filter(p => ranked[0] && p.score === ranked[0].score);
   room.night.games.push({
     gameId: room.gameId,
     top: ranked.slice(0, 3).map(p => ({ name: p.name, score: p.score, avatar: p.avatar })),
+    winners: winners.map(p => p.name),
   });
   for (const p of ranked) room.night.totals[p.name] = (room.night.totals[p.name] || 0) + p.score;
-  if (ranked[0]) room.night.wins[ranked[0].name] = (room.night.wins[ranked[0].name] || 0) + 1;
+  for (const w of winners) room.night.wins[w.name] = (room.night.wins[w.name] || 0) + 1;
 }
 function nightView(room) {
   const n = room.night;
@@ -291,7 +294,8 @@ function nightView(room) {
   }
   return {
     startedAt: n.startedAt,
-    games: n.games.map(x => ({ gameId: x.gameId, winner: x.top[0] ? { ...x.top[0], avatar: avatarOf(x.top[0].name) || x.top[0].avatar } : null })),
+    games: n.games.map(x => ({ gameId: x.gameId, winners: x.winners || (x.top[0] ? [x.top[0].name] : []),
+      winner: x.top[0] ? { ...x.top[0], avatar: avatarOf(x.top[0].name) || x.top[0].avatar } : null })),
     champion: champs[0] ? { name: champs[0], wins: n.wins[champs[0]] || 0, points: n.totals[champs[0]], avatar: avatarOf(champs[0]) } : null,
     board: champs.slice(0, 8).map(name => ({ name, wins: n.wins[name] || 0, points: n.totals[name], avatar: avatarOf(name) })),
     highlights: best.map(h => ({ gameId: h.gameId, text: h.text })),
