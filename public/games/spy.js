@@ -18,7 +18,6 @@
           <div class="spy-turn">✍️ תור של <b>${c.esc(g.currentName || '')}</b> לכתוב מילה קשורה <span class="muted">(סבב ${g.lap}/${g.laps})</span></div>
           ${c.timer()}
           <div class="spy-words">${words || '<div class="muted">המילים יופיעו כאן</div>'}</div>
-          <div class="loc-grid small">${g.locations.map(l => `<span>${c.esc(l)}</span>`).join('')}</div>
           <div class="muted hint">חושבים שגיליתם? לחצו "מוכנים להצביע" בטלפון</div>
           ${c.chips(g.done)}`;
       }
