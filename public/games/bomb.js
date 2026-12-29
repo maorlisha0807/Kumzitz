@@ -43,11 +43,14 @@
       const said = `<div class="bomb-said">${g.said.map(x => `<span>${c.esc(x.text)}<small>${c.esc(x.name)}</small></span>`).join('')}</div>`;
       if (g.phase === 'live') {
         let mid;
-        if (g.pending) {
+        if (g.pending && g.pending.checking) {
+          mid = `<div class="bomb-pending pop"><small>${c.esc(g.pending.name)} כתב/ה:</small><b>${c.esc(g.pending.text)}</b>
+            <div class="muted bomb-ai">🤖 בודק אם זה מתאים…</div></div>`;
+        } else if (g.pending) {
           mid = `<div class="bomb-pending pop"><small>${c.esc(g.pending.name)} כתב/ה:</small><b>${c.esc(g.pending.text)}</b>
             <div class="bomb-review"><i></i></div><div class="muted">לא מתאים? 👎 בטלפון · ${g.pending.vetoes}/${g.pending.needed} פסילות</div></div>`;
         } else if (g.rejected) {
-          mid = `<div class="bomb-reject pop">👎 "${c.esc(g.rejected.text)}" נפסל! הפצצה נשארת אצל ${c.esc(g.rejected.name)}</div>`;
+          mid = `<div class="bomb-reject pop">${g.rejected.by === 'ai' ? '🤖' : '👎'} "${c.esc(g.rejected.text)}" ${g.rejected.by === 'ai' ? 'לא מתאים לקטגוריה' : 'נפסל'}! הפצצה נשארת אצל ${c.esc(g.rejected.name)}</div>`;
         } else {
           mid = `<div class="question" style="font-size:4vh">💣 הפצצה אצל <span style="color:var(--sun)">${c.esc(g.holderName || '')}</span>!</div>`;
         }
@@ -64,7 +67,7 @@
     },
 
     player(g, c) {
-      const key = [g.phase, g.round, g.isHolder, g.pending && g.pending.text, g.myVeto, g.rejected && g.rejected.text, g.saidCount, g.myLives, c.errorMsg].join('|');
+      const key = [g.phase, g.round, g.isHolder, g.pending && g.pending.text, g.pending && g.pending.checking, g.myVeto, g.rejected && g.rejected.text, g.saidCount, g.myLives, c.errorMsg].join('|');
       const cat = `<div class="bomb-catp">${catTitle(g, c)}</div>`;
       const mini = g.said.length ? `<div class="spy-mini">${g.said.slice(-8).map(x => `<span>${c.esc(x.text)}</span>`).join('')}</div>` : '';
       if (g.phase === 'intro') {
@@ -73,16 +76,20 @@
       }
       if (g.phase === 'live') {
         if (g.isHolder && g.mine) {
-          return { key, html: `<div class="center">${bombSvg(120, 'shake fast')}<div class="big">⏳ החבר'ה בודקים…</div>
+          return { key, html: `<div class="center">${bombSvg(120, 'shake fast')}<div class="big">${g.pending.checking ? '🤖 בודק אם זה מתאים…' : '⏳ החבר\'ה בודקים…'}</div>
             <div class="ow-secret">${c.esc(g.pending.text)}</div><div class="muted">הפצצה עדיין אצלך! מחזיקים אצבעות 🤞</div></div>` };
         }
         if (g.isHolder) {
           return { key, html: `<div class="center" style="gap:12px">${bombSvg(120, 'shake fast')}
             <div class="big" style="color:var(--rose)">💣 הפצצה אצלך!</div>${cat}
-            ${g.rejected ? `<div class="error">👎 החבר'ה פסלו את "${c.esc(g.rejected.text)}". עוד תשובה, מהר!</div>` : ''}
+            ${g.rejected ? `<div class="error">${g.rejected.by === 'ai' ? `🤖 "${c.esc(g.rejected.text)}" לא מתאים לקטגוריה` : `👎 החבר'ה פסלו את "${c.esc(g.rejected.text)}"`}. עוד תשובה, מהר!</div>` : ''}
             <form data-act="answer"><input data-keep="bomb${g.round}-${g.saidCount}" maxlength="30" placeholder="תשובה מהירה…" autocomplete="off" enterkeyhint="send">
               <button type="submit">שליחה והעברה 💨</button></form>
             ${c.err}<div class="muted" style="font-size:.85rem">אסור לחזור על תשובה שכבר נאמרה</div>${mini}</div>` };
+        }
+        if (g.pending && g.pending.checking) {
+          return { key, html: `<div class="center"><div class="muted">${c.esc(g.pending.name)} כתב/ה ב${catTitle(g, c)}:</div>
+            <div class="ow-secret">${c.esc(g.pending.text)}</div><div class="big">🤖 בודק…</div></div>` };
         }
         if (g.pending) {
           return { key, html: `<div class="center">
