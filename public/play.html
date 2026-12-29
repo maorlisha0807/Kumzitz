@@ -137,6 +137,10 @@
     .av-opt.on { border-color: var(--sun); background: rgba(255,201,74,.16); }
     .av-opt.taken { opacity: .35; }
     .av-opt.taken::after { content: '🔒'; position: absolute; font-size: 18px; bottom: 2px; left: 4px; }
+    .bomb-catp { background: rgba(255,255,255,.12); border-radius: 14px; padding: 8px 16px; font-size: 1.15rem; font-weight: 800; }
+    .bomb-veto { background: #ff2d55; color: #fff; font-size: 1.6rem; padding: 22px 30px; width: 100%; box-shadow: 0 6px 0 #a3122f; }
+    .bomb-red { display: none; }
+    body:has(.bomb-red) { background: radial-gradient(circle at 50% 40%, #ff5a5a, #8a0f2a) fixed; }
     .row3 { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
     .row3 button { padding: 10px 12px; font-size: .95rem; }
     .others { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: center; }
@@ -193,6 +197,7 @@
   <script src="/games/spy.js"></script>
   <script src="/games/scale.js"></script>
   <script src="/games/oneword.js"></script>
+  <script src="/games/bomb.js"></script>
   <script src="/avatar.js"></script>
   <script src="/recap.js"></script>
   <script src="/games/friends.js"></script>
