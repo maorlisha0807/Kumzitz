@@ -41,7 +41,7 @@ const isPremium = gameId => PREMIUM && !FREE_GAMES.includes(gameId);
 // כל משחק הוא מודול בתיקייה games/ עם: id, name, emoji, desc, minPlayers, start, action, view, playerLeft
 const GAMES = Object.fromEntries(
   // 'charta' (חארטה הרגילה) מוסתרת מהתפריט, אבל הקוד והמאגר נשארו. כדי להחזיר אותה, מוסיפים אותה לרשימה
-  ['friends', 'punch', 'mostlikely', 'draw', 'spy', 'scale', 'oneword'].map(id => [id, require(`./games/${id}`)])
+  ['friends', 'punch', 'mostlikely', 'bomb', 'draw', 'spy', 'scale', 'oneword'].map(id => [id, require(`./games/${id}`)])
 );
 // חבילות נושא: data/packs/*.json – לכל חבילה תוכן לחלק מהמשחקים
 const THEME_PACKS = fs.readdirSync(path.join(__dirname, 'data/packs')).filter(f => f.endsWith('.json'))
