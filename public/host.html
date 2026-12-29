@@ -170,15 +170,16 @@
     .bomb-review { height: 1vh; border-radius: 1vh; background: #eee; overflow: hidden; }
     .bomb-review i { display: block; height: 100%; background: var(--fire); animation: review 3.5s linear forwards; }
     @keyframes review { from { width: 100%; } to { width: 0; } }
+    .bomb-ai { animation: pulse .5s infinite alternate; font-weight: 800; }
     .bomb-reject { background: #ff2d55; color: #fff; font-weight: 900; font-size: 4vh; padding: 1.4vh 3vw; border-radius: 2vh; }
-    .bomb-players { display: flex; gap: 2.6vw; justify-content: center; flex-wrap: wrap; margin-top: 1vh; }
+    .bomb-players { display: flex; gap: 2.6vw; justify-content: center; flex-wrap: wrap; margin-top: 4vh; }
     .bp { position: relative; display: grid; justify-items: center; gap: .3vh; min-width: 9vw; transition: transform .3s; }
     .bp .av { width: 9vh; height: 9vh; }
     .bp-n { font-weight: 900; font-size: 2.6vh; }
     .bp-h { font-size: 2vh; letter-spacing: .2vh; }
     .bp.hold { transform: scale(1.15); }
     .bp.hold .av { filter: drop-shadow(0 0 2vh #ff7a3d); }
-    .bp-bomb { position: absolute; top: -1vh; left: -5.5vh; }
+    .bp-bomb { position: absolute; top: -4.5vh; left: -1.5vh; z-index: 2; }
     .bp-bomb svg { width: 7vh; height: 7vh; }
     .bp.out { opacity: .35; filter: grayscale(1); }
     .bp.hit { animation: bshake .08s 8 alternate; }

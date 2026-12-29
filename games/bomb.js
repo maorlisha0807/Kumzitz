@@ -1,7 +1,9 @@
 // פצצה – על המסך עולה קטגוריה, והפצצה עוברת מטלפון לטלפון.
-// מי שהפצצה אצלו כותב תשובה. החבר'ה יכולים לפסול אותה (👎 לא נחשב), ואז הפצצה נשארת אצלו.
+// מי שהפצצה אצלו כותב תשובה, ו-AI בודק אם היא מתאימה לקטגוריה. לא מתאימה? הפצצה נשארת אצלו.
+// אם ה-AI לא זמין (אין מפתח / לא ענה בזמן), החבר'ה פוסלים בעצמם (👎 לא נחשב).
 // תשובה שכבר נאמרה פסולה. הפצצה מתפוצצת בזמן אקראי, ומי שמחזיק אותה מאבד לב.
 const { shuffle, normalize } = require('../lib/util');
+const ai = require('../lib/ai');
 const CATEGORIES = require('../data/bomb.json');
 const SPICY = require('../data/bomb_spicy.json'); // מצב 🌶️ 18+
 
@@ -75,10 +77,11 @@ function accept(room, api) {
   api.broadcast();
 }
 
-function reject(room, api) {
+function reject(room, api, by = 'friends') {
   const g = room.g, pd = g.pending;
   g.pending = null;
-  g.rejected = { text: pd.text, name: api.name(pd.id) || '?', at: Date.now() };
+  g.rejected = { text: pd.text, name: api.name(pd.id) || '?', at: Date.now(), by };
+  if (by === 'ai') api.highlight(`🤖 ה-AI לא קיבל את "${pd.text}" של ${api.name(pd.id)} ב"${g.category.t}"`, 1);
   if (pd.vetoes.size >= 3) api.highlight(`${api.name(pd.id)} ניסה/תה להעביר את "${pd.text}" ב"${g.category.t}", והחבר'ה פסלו 👎`, 1.2);
   api.broadcast();
 }
@@ -141,7 +144,7 @@ module.exports = {
   id: 'bomb',
   name: 'פצצה',
   emoji: '💣',
-  desc: 'תענו על הקטגוריה מהר ותעבירו הלאה, לפני שהפצצה מתפוצצת אצלכם',
+  desc: 'תענו על הקטגוריה מהר ותעבירו הלאה, לפני שהפצצה מתפוצצת אצלכם. 🤖 AI בודק שהתשובה מתאימה',
   minPlayers: 3,
   rounds: { min: 2, max: 8, def: 5, label: 'פיצוצים' },
   spicy: true,
@@ -165,14 +168,30 @@ module.exports = {
       const t = loose(text);
       if (g.said.some(s => loose(s.text) === t)) return { ok: false, error: 'כבר אמרו את זה! ❌ תחשבו על משהו אחר' };
       const token = Math.random();
-      g.pending = { text, id: player.id, vetoes: new Set(), token, at: Date.now() };
+      const fresh = () => g.pending && g.pending.token === token && g.phase === 'live';
+      // פסילה של החבר'ה (גיבוי כשאין AI)
+      const friendsReview = () => {
+        g.pending.checking = false;
+        g.pending.at = Date.now();
+        api.after(REVIEW_MS, () => { if (fresh()) accept(room, api); });
+        api.broadcast();
+      };
+      g.pending = { text, id: player.id, vetoes: new Set(), token, at: Date.now(), checking: ai.enabled() };
       g.rejected = null;
-      api.after(REVIEW_MS, () => { if (g.pending && g.pending.token === token && g.phase === 'live') accept(room, api); });
-      api.broadcast();
+      if (!ai.enabled()) friendsReview();
+      else {
+        api.broadcast();
+        ai.checkAnswer(`${g.category.e} ${g.category.t}`, text).then(ok => {
+          if (!fresh()) return;
+          if (ok === true) accept(room, api);
+          else if (ok === false) reject(room, api, 'ai');
+          else friendsReview();
+        });
+      }
       return { ok: true };
     }
     if (type === 'veto') {
-      if (g.phase !== 'live' || !g.pending) return { ok: false };
+      if (g.phase !== 'live' || !g.pending || g.pending.checking) return { ok: false };
       if (g.pending.id === player.id) return { ok: false, error: 'אי אפשר לפסול את עצמך 😄' };
       g.pending.vetoes.add(player.id);
       // רוב החבר'ה (בלי מי שכתב) פסלו → התשובה לא נחשבת
@@ -195,7 +214,7 @@ module.exports = {
       holder: g.holder || null, holderName: name(g.holder),
       lives: g.order.filter(id => room.players.has(id)).map(id => ({ id, name: name(id), lives: g.lives.get(id) || 0 })),
       maxLives: LIVES,
-      pending: g.pending ? { text: g.pending.text, name: name(g.pending.id), vetoes: g.pending.vetoes.size,
+      pending: g.pending ? { text: g.pending.text, name: name(g.pending.id), vetoes: g.pending.vetoes.size, checking: !!g.pending.checking,
         needed: Math.floor([...room.players.values()].filter(p => p.connected && p.id !== g.pending.id).length / 2) + 1 } : null,
       rejected: g.rejected && Date.now() - g.rejected.at < 4000 ? g.rejected : null,
       victim: g.victim,
