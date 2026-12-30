@@ -39,6 +39,7 @@ const isPremium = gameId => PREMIUM && !FREE_GAMES.includes(gameId);
 
 // ---------- המשחקים ----------
 // כל משחק הוא מודול בתיקייה games/ עם: id, name, emoji, desc, minPlayers, start, action, view, playerLeft
+const ai = require('./lib/ai');
 const GAMES = Object.fromEntries(
   // 'charta' (חארטה הרגילה) מוסתרת מהתפריט, אבל הקוד והמאגר נשארו. כדי להחזיר אותה, מוסיפים אותה לרשימה
   ['friends', 'punch', 'mostlikely', 'bomb', 'draw', 'spy', 'scale', 'oneword'].map(id => [id, require(`./games/${id}`)])
@@ -276,6 +277,28 @@ function recordGame(room) {
   });
   for (const p of ranked) room.night.totals[p.name] = (room.night.totals[p.name] || 0) + p.score;
   for (const w of winners) room.night.wins[w.name] = (room.night.wins[w.name] || 0) + 1;
+  refreshSummary(room);
+}
+
+// 🤖 סיכום הערב של ה-AI – נכתב מחדש אחרי כל משחק (רק אם יש מפתח)
+function refreshSummary(room) {
+  const n = room.night;
+  if (!n || !ai.enabled()) return;
+  const count = n.games.length;
+  const gameName = id => GAMES[id]?.name || id;
+  const lines = [
+    `משחקים שהיו הערב (${count}):`,
+    ...n.games.map(x => `- ${gameName(x.gameId)}: ${x.winners && x.winners.length ? 'ניצחו ' + x.winners.join(' ו') : 'אין מנצח'}; מובילים: ${x.top.map(t => `${t.name} ${t.score}`).join(', ')}`),
+    `ניצחונות בערב: ${Object.entries(n.wins).map(([k, v]) => `${k} ${v}`).join(', ') || 'אין'}`,
+    `נקודות בערב: ${Object.entries(n.totals).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`,
+    'רגעים מהערב:',
+    ...[...n.highlights].sort((a, b) => b.weight - a.weight).slice(0, 10).map(h => `- (${gameName(h.gameId)}) ${h.text}`),
+  ];
+  ai.summarizeNight(lines.join('\n')).then(text => {
+    if (!text || room.night !== n || n.games.length !== count) return;
+    n.summary = text;
+    broadcast(room);
+  });
 }
 function nightView(room) {
   const n = room.night;
@@ -299,6 +322,7 @@ function nightView(room) {
     champion: champs[0] ? { name: champs[0], wins: n.wins[champs[0]] || 0, points: n.totals[champs[0]], avatar: avatarOf(champs[0]) } : null,
     board: champs.slice(0, 8).map(name => ({ name, wins: n.wins[name] || 0, points: n.totals[name], avatar: avatarOf(name) })),
     highlights: best.map(h => ({ gameId: h.gameId, text: h.text })),
+    summary: n.summary || null,
   };
 }
 
