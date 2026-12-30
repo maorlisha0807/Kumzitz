@@ -68,10 +68,25 @@
       ctx.fillText(`אלוף/ת הערב · ${w} · ${night.champion.points.toLocaleString('he-IL')} נקודות`, W / 2, y);
     }
 
+    // 🤖 הערב במשפט (סיכום של ה-AI)
+    if (night.summary) {
+      y += 40;
+      ctx.font = `600 31px ${f}`;
+      const lines = wrap(ctx, night.summary, W - 250).slice(0, 4);
+      const bh = lines.length * 42 + 78;
+      ctx.fillStyle = 'rgba(20,8,45,.55)';
+      roundRect(ctx, 90, y, W - 180, bh, 28); ctx.fill();
+      ctx.fillStyle = '#ffd84a'; ctx.font = `800 30px ${f}`;
+      ctx.fillText('🤖 הערב במשפט', W / 2, y + 44);
+      ctx.fillStyle = '#fff'; ctx.font = `600 31px ${f}`;
+      lines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + 90 + i * 42));
+      y += bh + 10;
+    }
+
     // המשחקים
     y += 70;
     ctx.textAlign = 'right';
-    const list = night.games.slice(-5);
+    const list = night.games.slice(night.summary ? -3 : -5);
     for (const gm of list) {
       const meta = games.find(x => x.id === gm.gameId) || { emoji: '🎲', name: '' };
       ctx.fillStyle = 'rgba(255,255,255,.12)';
@@ -97,7 +112,7 @@
       ctx.fillText('😂 הרגעים של הערב', W / 2, y);
       y += 30;
       ctx.font = `600 32px ${f}`;
-      for (const h of night.highlights) {
+      for (const h of night.highlights.slice(0, night.summary ? 2 : 3)) {
         const lines = wrap(ctx, h.text, W - 260).slice(0, 3);
         const bh = lines.length * 42 + 34;
         if (y + bh > H - 90) break;
@@ -126,6 +141,7 @@
     const cv = await draw(s.night, s.games);
     const url = cv.toDataURL('image/png');
     card.innerHTML = `<div class="big">📸 סיכום הערב</div><img class="recap-img" src="${url}" alt="סיכום הערב">
+      ${s.night.summary ? `<div class="muted" style="font-size:.9rem">🤖 ${s.night.summary.replace(/[<>&]/g, '')}</div>` : ''}
       <button id="recapShare">שיתוף 📤</button>
       <a id="recapDl" class="secondary" download="kumzitz-night.png" href="${url}" style="text-align:center;text-decoration:none;padding:12px;border-radius:16px;background:var(--card);color:#fff">שמירה לטלפון</a>
       <button class="secondary" id="recapClose">סגירה</button>`;
